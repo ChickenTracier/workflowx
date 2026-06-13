@@ -59,7 +59,7 @@ func (r *WorkflowRepo) List(params WorkflowListParams) ([]model.Workflow, int64,
 	}
 	if params.Search != "" {
 		search := "%" + params.Search + "%"
-		query = query.Where("title ILIKE ? OR description ILIKE ?", search, search)
+		query = query.Where("title LIKE ? OR description LIKE ?", search, search)
 	}
 
 	var total int64

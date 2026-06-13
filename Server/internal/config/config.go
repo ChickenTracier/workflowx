@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"net/url"
 	"time"
 
 	"github.com/spf13/viper"
@@ -30,7 +31,6 @@ type DBConfig struct {
 	User         string `mapstructure:"user"`
 	Password     string `mapstructure:"password"`
 	DBName       string `mapstructure:"dbname"`
-	SSLMode      string `mapstructure:"sslmode"`
 	Timezone     string `mapstructure:"timezone"`
 	MaxIdleConns int    `mapstructure:"max_idle_conns"`
 	MaxOpenConns int    `mapstructure:"max_open_conns"`
@@ -38,8 +38,8 @@ type DBConfig struct {
 
 func (d DBConfig) DSN() string {
 	return fmt.Sprintf(
-		"host=%s port=%d user=%s password=%s dbname=%s sslmode=%s TimeZone=%s",
-		d.Host, d.Port, d.User, d.Password, d.DBName, d.SSLMode, d.Timezone,
+		"%s:%s@tcp(%s:%d)/%s?charset=utf8mb4&parseTime=True&loc=%s",
+		d.User, d.Password, d.Host, d.Port, d.DBName, url.QueryEscape(d.Timezone),
 	)
 }
 
@@ -53,6 +53,7 @@ type CivitaiConfig struct {
 	BaseURL  string        `mapstructure:"base_url"`
 	Timeout  time.Duration `mapstructure:"timeout"`
 	ProxyURL string        `mapstructure:"proxy_url"`
+	APIKey   string        `mapstructure:"api_key"`
 }
 
 type UploadConfig struct {

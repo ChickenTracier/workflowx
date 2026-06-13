@@ -24,6 +24,10 @@ func NewCivitaiService(cfg config.CivitaiConfig) *CivitaiService {
 		client.SetProxy(cfg.ProxyURL)
 	}
 
+	if cfg.APIKey != "" {
+		client.SetHeader("Authorization", "Bearer "+cfg.APIKey)
+	}
+
 	return &CivitaiService{client: client}
 }
 

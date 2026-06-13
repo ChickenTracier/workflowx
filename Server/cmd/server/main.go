@@ -1,7 +1,10 @@
 package main
 
 import (
+	"flag"
 	"log"
+	"os"
+	"path/filepath"
 
 	"wf-server/internal/config"
 	"wf-server/internal/model"
@@ -17,7 +20,15 @@ import (
 // @in              header
 // @name            Authorization
 func main() {
-	cfg, err := config.Load("config.yaml")
+	var configPath string
+	flag.StringVar(&configPath, "config", "", "path to config file")
+	flag.Parse()
+
+	if configPath == "" {
+		configPath = findConfig()
+	}
+
+	cfg, err := config.Load(configPath)
 	if err != nil {
 		log.Fatalf("failed to load config: %v", err)
 	}
@@ -34,9 +45,26 @@ func main() {
 	r := router.Setup(cfg, db)
 
 	log.Printf("server starting on %s", cfg.Server.Addr())
-
-	// docs.SwaggerInfo.BasePath = "/api/v1"
 	if err := r.Run(cfg.Server.Addr()); err != nil {
 		log.Fatalf("failed to start server: %v", err)
 	}
+}
+
+func findConfig() string {
+	paths := []string{
+		"config.yaml",
+		"Server/config.yaml",
+	}
+
+	if exe, err := os.Executable(); err == nil {
+		paths = append(paths, filepath.Join(filepath.Dir(exe), "config.yaml"))
+	}
+
+	for _, p := range paths {
+		if _, err := os.Stat(p); err == nil {
+			return p
+		}
+	}
+
+	return "config.yaml"
 }

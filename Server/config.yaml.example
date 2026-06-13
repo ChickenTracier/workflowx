@@ -4,11 +4,10 @@ server:
 
 db:
   host: localhost
-  port: 5432
-  user: postgres
-  password: postgres
+  port: 3306
+  user: root
+  password: root
   dbname: wf
-  sslmode: disable
   timezone: Asia/Shanghai
   max_idle_conns: 10
   max_open_conns: 100
@@ -22,6 +21,7 @@ civitai:
   base_url: https://civitai.com/api/v1
   timeout: 30s
   proxy_url: ""
+  api_key: ""
 
 upload:
   max_size: 10485760

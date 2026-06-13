@@ -3,3 +3,4 @@ bin/
 uploads/
 docs/
 *.exe
+config.yaml

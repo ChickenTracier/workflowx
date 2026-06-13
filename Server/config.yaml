@@ -1,0 +1,34 @@
+server:
+  port: 8080
+  mode: debug
+
+db:
+  host: localhost
+  port: 5432
+  user: workflow
+  password: WkKtPncey4f5z8Tc
+  dbname: workflow
+  sslmode: disable
+  timezone: Asia/Shanghai
+  max_idle_conns: 10
+  max_open_conns: 100
+
+jwt:
+  secret: dev-secret-key-change-in-production
+  access_ttl: 24h
+  refresh_ttl: 168h
+
+civitai:
+  base_url: https://civitai.com/api/v1
+  timeout: 30s
+  proxy_url: ""
+
+upload:
+  max_size: 10485760
+  dir: ./uploads
+  allowed_exts:
+    - .jpg
+    - .jpeg
+    - .png
+    - .webp
+    - .json

@@ -1,0 +1,86 @@
+package model
+
+import (
+	"time"
+
+	"gorm.io/gorm"
+)
+
+type Workflow struct {
+	ID           uint           `gorm:"primaryKey" json:"id"`
+	UserID       uint           `gorm:"index;not null" json:"user_id"`
+	User         *User          `gorm:"foreignKey:UserID" json:"user,omitempty"`
+	Title        string         `gorm:"size:256;not null" json:"title"`
+	Description  string         `gorm:"type:text" json:"description,omitempty"`
+	WorkflowJSON string         `gorm:"type:text" json:"workflow_json,omitempty"`
+	CoverURL     string         `gorm:"type:text" json:"cover_url,omitempty"`
+	Category     string         `gorm:"size:64" json:"category,omitempty"`
+	Tags         string         `gorm:"type:text" json:"tags,omitempty"`
+	IsPublic     bool           `gorm:"default:true" json:"is_public"`
+	ViewCount    int64          `gorm:"default:0" json:"view_count"`
+	LikeCount    int64          `gorm:"default:0" json:"like_count"`
+	StarCount    int64          `gorm:"default:0" json:"star_count"`
+	CommentCount int64          `gorm:"default:0" json:"comment_count"`
+	CreatedAt    time.Time      `json:"created_at"`
+	UpdatedAt    time.Time      `json:"updated_at"`
+	DeletedAt    gorm.DeletedAt `gorm:"index" json:"-"`
+}
+
+func (Workflow) TableName() string {
+	return "workflows"
+}
+
+type ModelRef struct {
+	ID               uint      `gorm:"primaryKey" json:"id"`
+	WorkflowID       uint      `gorm:"index;not null" json:"workflow_id"`
+	CivitaiModelID   int       `json:"civitai_model_id"`
+	CivitaiVersionID int       `json:"civitai_version_id"`
+	ModelName        string    `gorm:"size:256" json:"model_name"`
+	ModelType        string    `gorm:"size:64" json:"model_type"`
+	DownloadURL      string    `gorm:"type:text" json:"download_url"`
+	PreviewURL       string    `gorm:"type:text" json:"preview_url"`
+	NodeID           string    `gorm:"size:64" json:"node_id"`
+	CreatedAt        time.Time `json:"created_at"`
+}
+
+func (ModelRef) TableName() string {
+	return "model_refs"
+}
+
+type Comment struct {
+	ID         uint           `gorm:"primaryKey" json:"id"`
+	WorkflowID uint           `gorm:"index;not null" json:"workflow_id"`
+	UserID     uint           `gorm:"index;not null" json:"user_id"`
+	User       *User          `gorm:"foreignKey:UserID" json:"user,omitempty"`
+	Content    string         `gorm:"type:text;not null" json:"content"`
+	ParentID   *uint          `gorm:"index" json:"parent_id,omitempty"`
+	CreatedAt  time.Time      `json:"created_at"`
+	UpdatedAt  time.Time      `json:"updated_at"`
+	DeletedAt  gorm.DeletedAt `gorm:"index" json:"-"`
+}
+
+func (Comment) TableName() string {
+	return "comments"
+}
+
+type Like struct {
+	ID         uint      `gorm:"primaryKey" json:"id"`
+	UserID     uint      `gorm:"uniqueIndex:idx_user_workflow;not null" json:"user_id"`
+	WorkflowID uint      `gorm:"uniqueIndex:idx_user_workflow;not null" json:"workflow_id"`
+	CreatedAt  time.Time `json:"created_at"`
+}
+
+func (Like) TableName() string {
+	return "likes"
+}
+
+type Star struct {
+	ID         uint      `gorm:"primaryKey" json:"id"`
+	UserID     uint      `gorm:"uniqueIndex:idx_star_user_workflow;not null" json:"user_id"`
+	WorkflowID uint      `gorm:"uniqueIndex:idx_star_user_workflow;not null" json:"workflow_id"`
+	CreatedAt  time.Time `json:"created_at"`
+}
+
+func (Star) TableName() string {
+	return "stars"
+}

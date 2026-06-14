@@ -1,4 +1,5 @@
 server:
+  host: ""
   port: 8080
   mode: debug
 
@@ -32,3 +33,11 @@ upload:
     - .png
     - .webp
     - .json
+
+smtp:
+  host: ""
+  port: 587
+  username: ""
+  password: ""
+  from: ""
+  from_name: "WF Server"

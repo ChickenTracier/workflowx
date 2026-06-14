@@ -31,7 +31,7 @@ func NewAuthHandler(authService *service.AuthService) *AuthHandler {
 // @Success      200  {object} app.Response{data=dto.UserResponse}
 // @Failure      400  {object} app.Response
 // @Failure      409  {object} app.Response
-// @Router       /api/v1/auth/register [post]
+// @Router       /auth/register [post]
 func (h *AuthHandler) Register(c *gin.Context) {
 	var req dto.RegisterRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -62,7 +62,7 @@ func (h *AuthHandler) Register(c *gin.Context) {
 // @Success      200  {object} app.Response{data=dto.AuthResponse}
 // @Failure      400  {object} app.Response
 // @Failure      401  {object} app.Response
-// @Router       /api/v1/auth/login [post]
+// @Router       /auth/login [post]
 func (h *AuthHandler) Login(c *gin.Context) {
 	var req dto.LoginRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -95,7 +95,7 @@ func (h *AuthHandler) Login(c *gin.Context) {
 // @Security     BearerAuth
 // @Success      200  {object} app.Response{data=dto.UserResponse}
 // @Failure      401  {object} app.Response
-// @Router       /api/v1/auth/me [get]
+// @Router       /auth/me [get]
 func (h *AuthHandler) Me(c *gin.Context) {
 	userID := middleware.GetUserID(c)
 	user, err := h.authService.GetUserByID(userID)

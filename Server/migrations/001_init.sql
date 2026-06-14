@@ -3,6 +3,7 @@ CREATE TABLE IF NOT EXISTS users (
     username VARCHAR(64) NOT NULL UNIQUE,
     email VARCHAR(128) NOT NULL UNIQUE,
     password_hash VARCHAR(256) NOT NULL,
+    email_verified BOOLEAN DEFAULT FALSE,
     avatar_url TEXT,
     bio TEXT,
     role VARCHAR(16) DEFAULT 'user',
@@ -86,4 +87,15 @@ CREATE TABLE IF NOT EXISTS stars (
     FOREIGN KEY (user_id) REFERENCES users(id),
     FOREIGN KEY (workflow_id) REFERENCES workflows(id) ON DELETE CASCADE,
     UNIQUE KEY uk_star_user_workflow (user_id, workflow_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS verification_codes (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    email VARCHAR(128) NOT NULL,
+    code VARCHAR(6) NOT NULL,
+    type VARCHAR(32) DEFAULT 'register',
+    expires_at DATETIME NOT NULL,
+    used BOOLEAN DEFAULT FALSE,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_email_type (email, type)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

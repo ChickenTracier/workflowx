@@ -32,13 +32,18 @@ func Setup(cfg *config.Config, db *gorm.DB) *gin.Engine {
 	likeRepo := repository.NewLikeRepo(db)
 	starRepo := repository.NewStarRepo(db)
 	modelRefRepo := repository.NewModelRefRepo(db)
+	verifyRepo := repository.NewVerifyRepo(db)
 
-	authService := service.NewAuthService(userRepo, cfg.JWT)
+	emailService := service.NewEmailService(cfg.SMTP)
+	verifyService := service.NewVerifyService(verifyRepo, userRepo, emailService)
+
+	authService := service.NewAuthService(userRepo, cfg.JWT, verifyService)
 	civitaiService := service.NewCivitaiService(cfg.Civitai)
 
 	authHandler := handler.NewAuthHandler(authService)
-	civitaiHandler := handler.NewCivitaiHandler(civitaiService)
+	civitaiHandler := handler.NewCivitaiHandler(civitaiService, authService)
 	uploadHandler := handler.NewUploadHandler(cfg.Upload)
+	verifyHandler := handler.NewVerifyHandler(verifyService)
 
 	workflowService := service.NewWorkflowService(workflowRepo, modelRefRepo, likeRepo, starRepo, commentRepo, civitaiService)
 	workflowHandler := handler.NewWorkflowHandler(workflowService)
@@ -56,13 +61,17 @@ func Setup(cfg *config.Config, db *gorm.DB) *gin.Engine {
 			auth.POST("/register", authHandler.Register)
 			auth.POST("/login", authHandler.Login)
 			auth.GET("/me", middleware.Auth(authService), authHandler.Me)
+			auth.POST("/verify-email", verifyHandler.VerifyEmail)
+			auth.POST("/verify-code", verifyHandler.VerifyByCode)
+			auth.POST("/resend-code", verifyHandler.ResendCode)
 		}
 
 		models := api.Group("/models")
 		{
 			models.GET("/search", civitaiHandler.SearchModels)
-			models.GET("/:id", civitaiHandler.GetModel)
+			models.GET("/download/:id", civitaiHandler.DownloadModel)
 			models.GET("/versions/:id", civitaiHandler.GetModelVersion)
+			models.GET("/:id", civitaiHandler.GetModel)
 		}
 
 		api.GET("/workflows", workflowHandler.List)

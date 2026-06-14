@@ -36,7 +36,7 @@ func NewWorkflowHandler(workflowService *service.WorkflowService) *WorkflowHandl
 // @Success      200  {object} app.Response{data=dto.WorkflowResponse}
 // @Failure      400  {object} app.Response
 // @Failure      401  {object} app.Response
-// @Router       /api/v1/workflows [post]
+// @Router       /workflows [post]
 func (h *WorkflowHandler) Create(c *gin.Context) {
 	var req dto.CreateWorkflowRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -63,7 +63,7 @@ func (h *WorkflowHandler) Create(c *gin.Context) {
 // @Param        id path int true "Workflow ID"
 // @Success      200  {object} app.Response{data=dto.WorkflowResponse}
 // @Failure      404  {object} app.Response
-// @Router       /api/v1/workflows/{id} [get]
+// @Router       /workflows/{id} [get]
 func (h *WorkflowHandler) GetByID(c *gin.Context) {
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
@@ -102,7 +102,7 @@ func (h *WorkflowHandler) GetByID(c *gin.Context) {
 // @Success      200  {object} app.Response{data=dto.WorkflowResponse}
 // @Failure      403  {object} app.Response
 // @Failure      404  {object} app.Response
-// @Router       /api/v1/workflows/{id} [put]
+// @Router       /workflows/{id} [put]
 func (h *WorkflowHandler) Update(c *gin.Context) {
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
@@ -166,7 +166,7 @@ func (h *WorkflowHandler) Update(c *gin.Context) {
 // @Success      200  {object} app.Response
 // @Failure      403  {object} app.Response
 // @Failure      404  {object} app.Response
-// @Router       /api/v1/workflows/{id} [delete]
+// @Router       /workflows/{id} [delete]
 func (h *WorkflowHandler) Delete(c *gin.Context) {
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
@@ -202,7 +202,7 @@ func (h *WorkflowHandler) Delete(c *gin.Context) {
 // @Param        search    query string false "Search in title/description"
 // @Param        sort      query string false "Sort by: newest, popular, liked" default(newest)
 // @Success      200  {object} app.Response{data=app.PageData}
-// @Router       /api/v1/workflows [get]
+// @Router       /workflows [get]
 func (h *WorkflowHandler) List(c *gin.Context) {
 	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
 	pageSize, _ := strconv.Atoi(c.DefaultQuery("page_size", "20"))
@@ -241,7 +241,7 @@ func (h *WorkflowHandler) List(c *gin.Context) {
 // @Security     BearerAuth
 // @Param        id path int true "Workflow ID"
 // @Success      200  {object} app.Response
-// @Router       /api/v1/workflows/{id}/like [post]
+// @Router       /workflows/{id}/like [post]
 func (h *WorkflowHandler) Like(c *gin.Context) {
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
@@ -262,7 +262,7 @@ func (h *WorkflowHandler) Like(c *gin.Context) {
 // @Security     BearerAuth
 // @Param        id path int true "Workflow ID"
 // @Success      200  {object} app.Response
-// @Router       /api/v1/workflows/{id}/like [delete]
+// @Router       /workflows/{id}/like [delete]
 func (h *WorkflowHandler) Unlike(c *gin.Context) {
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
@@ -283,7 +283,7 @@ func (h *WorkflowHandler) Unlike(c *gin.Context) {
 // @Security     BearerAuth
 // @Param        id path int true "Workflow ID"
 // @Success      200  {object} app.Response
-// @Router       /api/v1/workflows/{id}/star [post]
+// @Router       /workflows/{id}/star [post]
 func (h *WorkflowHandler) Star(c *gin.Context) {
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
@@ -304,7 +304,7 @@ func (h *WorkflowHandler) Star(c *gin.Context) {
 // @Security     BearerAuth
 // @Param        id path int true "Workflow ID"
 // @Success      200  {object} app.Response
-// @Router       /api/v1/workflows/{id}/star [delete]
+// @Router       /workflows/{id}/star [delete]
 func (h *WorkflowHandler) Unstar(c *gin.Context) {
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
@@ -335,7 +335,7 @@ func NewCommentHandler(commentRepo *repository.CommentRepo, workflowRepo *reposi
 // @Param        id path int true "Workflow ID"
 // @Param        body body dto.CreateCommentRequest true "Comment content"
 // @Success      200  {object} app.Response{data=dto.CommentResponse}
-// @Router       /api/v1/workflows/{id}/comments [post]
+// @Router       /workflows/{id}/comments [post]
 func (h *CommentHandler) Create(c *gin.Context) {
 	wID, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
@@ -378,7 +378,7 @@ func (h *CommentHandler) Create(c *gin.Context) {
 // @Param        page query int false "Page" default(1)
 // @Param        page_size query int false "Page size" default(20)
 // @Success      200  {object} app.Response{data=app.PageData}
-// @Router       /api/v1/workflows/{id}/comments [get]
+// @Router       /workflows/{id}/comments [get]
 func (h *CommentHandler) List(c *gin.Context) {
 	wID, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
@@ -405,7 +405,7 @@ func (h *CommentHandler) List(c *gin.Context) {
 // @Param        id path int true "Workflow ID"
 // @Param        cid path int true "Comment ID"
 // @Success      200  {object} app.Response
-// @Router       /api/v1/workflows/{id}/comments/{cid} [delete]
+// @Router       /workflows/{id}/comments/{cid} [delete]
 func (h *CommentHandler) Delete(c *gin.Context) {
 	wID, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {

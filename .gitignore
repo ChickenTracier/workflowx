@@ -4,3 +4,10 @@ uploads/
 docs/
 *.exe
 config.yaml
+
+node_modules/
+dist/
+build/
+.nuxt/
+.output/
+*.log

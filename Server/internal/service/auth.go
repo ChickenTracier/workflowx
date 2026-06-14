@@ -2,6 +2,7 @@ package service
 
 import (
 	"errors"
+	"log"
 	"time"
 
 	"wf-server/internal/config"
@@ -17,15 +18,17 @@ var (
 	ErrUserExists       = errors.New("username or email already exists")
 	ErrInvalidCreds     = errors.New("invalid credentials")
 	ErrUserNotFound     = errors.New("user not found")
+	ErrEmailNotVerified = errors.New("email not verified")
 )
 
 type AuthService struct {
-	userRepo *repository.UserRepo
-	jwtCfg   config.JWTConfig
+	userRepo      *repository.UserRepo
+	jwtCfg        config.JWTConfig
+	verifyService *VerifyService
 }
 
-func NewAuthService(userRepo *repository.UserRepo, jwtCfg config.JWTConfig) *AuthService {
-	return &AuthService{userRepo: userRepo, jwtCfg: jwtCfg}
+func NewAuthService(userRepo *repository.UserRepo, jwtCfg config.JWTConfig, verifyService *VerifyService) *AuthService {
+	return &AuthService{userRepo: userRepo, jwtCfg: jwtCfg, verifyService: verifyService}
 }
 
 func (s *AuthService) Register(username, email, password string) (*model.User, error) {
@@ -51,14 +54,20 @@ func (s *AuthService) Register(username, email, password string) (*model.User, e
 	}
 
 	user := &model.User{
-		Username:     username,
-		Email:        email,
-		PasswordHash: string(hash),
-		Role:         "user",
+		Username:      username,
+		Email:         email,
+		PasswordHash:  string(hash),
+		Role:          "user",
+		EmailVerified: false,
 	}
 	if err := s.userRepo.Create(user); err != nil {
 		return nil, err
 	}
+
+	if err := s.verifyService.SendCode(email, "register"); err != nil {
+		log.Printf("failed to send verification code to %s: %v", email, err)
+	}
+
 	return user, nil
 }
 

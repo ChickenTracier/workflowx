@@ -21,14 +21,12 @@ func Auth(authService *service.AuthService) gin.HandlerFunc {
 			return
 		}
 
-		parts := strings.SplitN(authHeader, " ", 2)
-		if len(parts) != 2 || strings.ToLower(parts[0]) != "bearer" {
-			app.Error(c, http.StatusUnauthorized, errcode.ErrorUnauthorized)
-			c.Abort()
-			return
+		token := authHeader
+		if strings.HasPrefix(strings.ToLower(authHeader), "bearer ") {
+			token = strings.TrimPrefix(authHeader, authHeader[:7])
 		}
 
-		claims, err := authService.ParseToken(parts[1])
+		claims, err := authService.ParseToken(token)
 		if err != nil {
 			app.Error(c, http.StatusUnauthorized, errcode.ErrorTokenExpired)
 			c.Abort()

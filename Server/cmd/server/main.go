@@ -2,10 +2,12 @@ package main
 
 import (
 	"flag"
+	"fmt"
 	"log"
 	"os"
 	"path/filepath"
 
+	"wf-server/docs"
 	"wf-server/internal/config"
 	"wf-server/internal/model"
 	"wf-server/internal/router"
@@ -14,7 +16,6 @@ import (
 // @title           WF Server - ComfyUI Workflow Sharing
 // @version         1.0
 // @description     A ComfyUI workflow sharing platform with Civitai integration.
-// @host            localhost:8080
 // @BasePath        /api/v1
 // @securityDefinitions.apikey BearerAuth
 // @in              header
@@ -32,6 +33,12 @@ func main() {
 	if err != nil {
 		log.Fatalf("failed to load config: %v", err)
 	}
+
+	host := cfg.Server.Host
+	if host == "" {
+		host = "localhost"
+	}
+	docs.SwaggerInfo.Host = fmt.Sprintf("%s:%d", host, cfg.Server.Port)
 
 	db, err := model.InitDB(cfg.DB)
 	if err != nil {

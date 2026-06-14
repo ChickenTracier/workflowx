@@ -14,15 +14,17 @@ type Config struct {
 	JWT     JWTConfig     `mapstructure:"jwt"`
 	Civitai CivitaiConfig `mapstructure:"civitai"`
 	Upload  UploadConfig  `mapstructure:"upload"`
+	SMTP    SMTPConfig    `mapstructure:"smtp"`
 }
 
 type ServerConfig struct {
+	Host string `mapstructure:"host"`
 	Port int    `mapstructure:"port"`
 	Mode string `mapstructure:"mode"`
 }
 
 func (s ServerConfig) Addr() string {
-	return fmt.Sprintf(":%d", s.Port)
+	return fmt.Sprintf("%s:%d", s.Host, s.Port)
 }
 
 type DBConfig struct {
@@ -60,6 +62,16 @@ type UploadConfig struct {
 	MaxSize     int64    `mapstructure:"max_size"`
 	AllowedExts []string `mapstructure:"allowed_exts"`
 	Dir         string   `mapstructure:"dir"`
+}
+
+type SMTPConfig struct {
+	Host     string `mapstructure:"host"`
+	Port     int    `mapstructure:"port"`
+	Username string `mapstructure:"username"`
+	Password string `mapstructure:"password"`
+	From     string `mapstructure:"from"`
+	FromName string `mapstructure:"from_name"`
+	SiteURL  string `mapstructure:"site_url"`
 }
 
 func Load(path string) (*Config, error) {

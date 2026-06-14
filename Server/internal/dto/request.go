@@ -42,9 +42,24 @@ type CreateCommentRequest struct {
 }
 
 type ModelSearchRequest struct {
-	Query   string `form:"query"`
-	Tag     string `form:"tag"`
-	Type    string `form:"type"`
-	Page    int    `form:"page,default=1"`
-	Limit   int    `form:"limit,default=20"`
+	Query  string `form:"query"`
+	Tag    string `form:"tag"`
+	Type   string `form:"type"`
+	Page   int    `form:"page"`
+	Limit  int    `form:"limit"`
+	Cursor string `form:"cursor"`
+}
+
+type VerifyEmailRequest struct {
+	Email string `json:"email" binding:"required,email"`
+	Code  string `json:"code" binding:"required,len=6"`
+}
+
+type VerifyCodeRequest struct {
+	Code string `json:"code" binding:"required,len=6"`
+}
+
+type ResendCodeRequest struct {
+	Email string `json:"email" binding:"required,email"`
+	Type  string `json:"type" binding:"oneof=register reset_password"`
 }

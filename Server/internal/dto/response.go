@@ -3,24 +3,26 @@ package dto
 import "wf-server/internal/model"
 
 type UserResponse struct {
-	ID            uint   `json:"id"`
-	Username      string `json:"username"`
-	Email         string `json:"email,omitempty"`
-	EmailVerified bool   `json:"email_verified"`
-	AvatarURL     string `json:"avatar_url,omitempty"`
-	Bio           string `json:"bio,omitempty"`
-	Role          string `json:"role"`
+	ID               uint   `json:"id"`
+	Username         string `json:"username"`
+	Email            string `json:"email,omitempty"`
+	EmailVerified    bool   `json:"email_verified"`
+	AvatarURL        string `json:"avatar_url,omitempty"`
+	Bio              string `json:"bio,omitempty"`
+	Role             string `json:"role"`
+	PrivateFavorites bool   `json:"private_favorites"`
 }
 
 func ToUserResponse(u *model.User) UserResponse {
 	return UserResponse{
-		ID:            u.ID,
-		Username:      u.Username,
-		Email:         u.Email,
-		EmailVerified: u.EmailVerified,
-		AvatarURL:     u.AvatarURL,
-		Bio:           u.Bio,
-		Role:          u.Role,
+		ID:               u.ID,
+		Username:         u.Username,
+		Email:            u.Email,
+		EmailVerified:    u.EmailVerified,
+		AvatarURL:        u.AvatarURL,
+		Bio:              u.Bio,
+		Role:             u.Role,
+		PrivateFavorites: u.PrivateFavorites,
 	}
 }
 

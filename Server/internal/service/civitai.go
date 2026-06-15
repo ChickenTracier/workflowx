@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"sort"
 	"time"
 
 	"wf-server/internal/config"
@@ -13,14 +14,15 @@ import (
 )
 
 type CivitaiService struct {
-	client *resty.Client
+	client       *resty.Client
+	cacheService *CacheService
 }
 
 type DownloadURLResponse struct {
 	URL string `json:"url"`
 }
 
-func NewCivitaiService(cfg config.CivitaiConfig) *CivitaiService {
+func NewCivitaiService(cfg config.CivitaiConfig, cacheService *CacheService) *CivitaiService {
 	client := resty.New().
 		SetBaseURL(cfg.BaseURL).
 		SetTimeout(cfg.Timeout).
@@ -34,16 +36,23 @@ func NewCivitaiService(cfg config.CivitaiConfig) *CivitaiService {
 		client.SetHeader("Authorization", "Bearer "+cfg.APIKey)
 	}
 
-	return &CivitaiService{client: client}
+	return &CivitaiService{client: client, cacheService: cacheService}
 }
 
 type CivitaiModel struct {
-	ID          int    `json:"id"`
-	Name        string `json:"name"`
-	Description string `json:"description"`
-	Type        string `json:"type"`
+	ID          int                   `json:"id"`
+	Name        string                `json:"name"`
+	Description string                `json:"description"`
+	Type        string                `json:"type"`
+	Stats       CivitaiModelStats     `json:"stats"`
+	Versions    []CivitaiModelVersion `json:"modelVersions"`
+}
 
-	Versions []CivitaiModelVersion `json:"modelVersions"`
+type CivitaiModelStats struct {
+	DownloadCount  int `json:"downloadCount"`
+	ThumbsUpCount  int `json:"thumbsUpCount"`
+	ThumbsDownCount int `json:"thumbsDownCount"`
+	CommentCount   int `json:"commentCount"`
 }
 
 type CivitaiModelVersion struct {
@@ -58,12 +67,13 @@ type CivitaiModelVersion struct {
 }
 
 type CivitaiModelFile struct {
-	ID       int    `json:"id"`
-	Name     string `json:"name"`
-	SizeKB   float64 `json:"sizeKB"`
-	Type     string `json:"type"`
-	PickleScanResult string `json:"pickleScanResult"`
-	VirusScanResult  string `json:"virusScanResult"`
+	ID               int     `json:"id"`
+	Name             string  `json:"name"`
+	SizeKB           float64 `json:"sizeKB"`
+	Type             string  `json:"type"`
+	DownloadURL      string  `json:"downloadUrl"`
+	PickleScanResult string  `json:"pickleScanResult"`
+	VirusScanResult  string  `json:"virusScanResult"`
 }
 
 type CivitaiModelImage struct {
@@ -98,6 +108,193 @@ type ModelSearchParams struct {
 }
 
 func (s *CivitaiService) SearchModels(params ModelSearchParams) (*CivitaiSearchResult, error) {
+	if params.Limit <= 0 {
+		params.Limit = 20
+	}
+	if params.Page < 1 {
+		params.Page = 1
+	}
+
+	if params.Query == "" && params.Cursor == "" && s.cacheService != nil {
+		localResult, _, err := s.cacheService.BrowseLocal(params.Type, params.Page, params.Limit)
+		if err != nil {
+			return nil, err
+		}
+		if localResult != nil {
+			return &CivitaiSearchResult{
+				Items:    localResult.Items,
+				Metadata: localResult.Metadata,
+			}, nil
+		}
+	}
+
+	cacheKey := buildCacheKey("/models", map[string]string{
+		"query":  params.Query,
+		"tag":    params.Tag,
+		"type":   params.Type,
+		"page":   fmt.Sprintf("%d", params.Page),
+		"limit":  fmt.Sprintf("%d", params.Limit),
+		"cursor": params.Cursor,
+	})
+
+	var cachedResult *CivitaiSearchResult
+	if s.cacheService != nil && params.Query != "" {
+		if cached, ok := s.cacheService.Get(cacheKey); ok {
+			var result CivitaiSearchResult
+			if err := json.Unmarshal([]byte(cached), &result); err == nil {
+				cachedResult = &result
+			}
+		}
+	}
+
+	if cachedResult != nil {
+		return cachedResult, nil
+	}
+
+	if params.Query == "" && params.Cursor == "" {
+		return s.doSearchModels(params)
+	}
+
+	if params.Query != "" && s.cacheService != nil {
+		var remoteResult *CivitaiSearchResult
+		var remoteErr error
+		var localResult *LocalSearchResult
+		done := make(chan struct{}, 2)
+
+		go func() {
+			remoteResult, remoteErr = s.doSearchModels(params)
+			done <- struct{}{}
+		}()
+		go func() {
+			localResult, _ = s.cacheService.SearchLocal(params.Query, params.Type, params.Limit*2)
+			done <- struct{}{}
+		}()
+
+		<-done
+		<-done
+
+		if remoteErr != nil {
+			if localResult != nil && len(localResult.Items) > 0 {
+				return resultFromLocal(localResult), nil
+			}
+			return nil, remoteErr
+		}
+
+		go s.cacheService.Set(cacheKey, marshalTruncated(remoteResult))
+
+		if localResult != nil && len(localResult.Items) > 0 {
+			merged := mergeResults(resultFromRemote(remoteResult), localResult)
+			merged.Items = trimItems(merged.Items, params.Limit)
+			return merged, nil
+		}
+
+		return resultFromRemote(remoteResult), nil
+	}
+
+	result, err := s.doSearchModels(params)
+
+	if err != nil && params.Query != "" && s.cacheService != nil {
+		return s.searchLocalFallback(params)
+	}
+
+	if err != nil {
+		return nil, err
+	}
+
+	if s.cacheService != nil {
+		if params.Query == "" {
+			go s.cacheService.IndexSearchResults(result.Items)
+		}
+		go s.cacheService.Set(cacheKey, marshalTruncated(result))
+	}
+
+	return result, nil
+}
+
+func (s *CivitaiService) searchLocalFallback(params ModelSearchParams) (*CivitaiSearchResult, error) {
+	limit := params.Limit
+	if limit <= 0 {
+		limit = 20
+	}
+	local, err := s.cacheService.SearchLocal(params.Query, params.Type, limit)
+	if err != nil {
+		return nil, err
+	}
+	return &CivitaiSearchResult{
+		Items: local.Items,
+		Metadata: SearchMetadata{
+			TotalItems:  local.Metadata.TotalItems,
+			PageSize:    local.Metadata.PageSize,
+			TotalPages:  1,
+			CurrentPage: 1,
+		},
+	}, nil
+}
+
+func mergeResults(remote *CivitaiSearchResult, local *LocalSearchResult) *CivitaiSearchResult {
+	seen := make(map[int]bool)
+	merged := make([]CivitaiModel, 0, len(remote.Items)+len(local.Items))
+
+	for _, item := range remote.Items {
+		seen[item.ID] = true
+		merged = append(merged, item)
+	}
+	for _, item := range local.Items {
+		if !seen[item.ID] {
+			merged = append(merged, item)
+		}
+	}
+
+	sort.Slice(merged, func(i, j int) bool {
+		return merged[i].Stats.DownloadCount > merged[j].Stats.DownloadCount
+	})
+
+	return &CivitaiSearchResult{
+		Items: merged,
+		Metadata: SearchMetadata{
+			TotalItems:  len(merged),
+			PageSize:    len(merged),
+			TotalPages:  1,
+			CurrentPage: 1,
+		},
+	}
+}
+
+func resultFromRemote(remote *CivitaiSearchResult) *CivitaiSearchResult {
+	return &CivitaiSearchResult{
+		Items:    remote.Items,
+		Metadata: remote.Metadata,
+	}
+}
+
+func resultFromLocal(local *LocalSearchResult) *CivitaiSearchResult {
+	return &CivitaiSearchResult{
+		Items:    local.Items,
+		Metadata: local.Metadata,
+	}
+}
+
+func marshalTruncated(result *CivitaiSearchResult) string {
+	truncated := *result
+	truncated.Items = make([]CivitaiModel, len(result.Items))
+	copy(truncated.Items, result.Items)
+	for i := range truncated.Items {
+		if len(truncated.Items[i].Description) > 500 {
+			truncated.Items[i].Description = truncated.Items[i].Description[:500]
+		}
+	}
+	b, _ := json.Marshal(&truncated)
+	return string(b)
+}
+
+func trimItems(items []CivitaiModel, limit int) []CivitaiModel {
+	if limit > 0 && len(items) > limit {
+		return items[:limit]
+	}
+	return items
+}
+
+func (s *CivitaiService) doSearchModels(params ModelSearchParams) (*CivitaiSearchResult, error) {
 	req := s.client.R()
 
 	if params.Query != "" {
@@ -139,6 +336,31 @@ func (s *CivitaiService) SearchModels(params ModelSearchParams) (*CivitaiSearchR
 }
 
 func (s *CivitaiService) GetModel(modelID int) (*CivitaiModel, error) {
+	cacheKey := fmt.Sprintf("model_%d", modelID)
+	if s.cacheService != nil {
+		if cached, ok := s.cacheService.Get(cacheKey); ok {
+			var model CivitaiModel
+			if err := json.Unmarshal([]byte(cached), &model); err == nil {
+				return &model, nil
+			}
+		}
+	}
+
+	result, err := s.doGetModel(modelID)
+	if err != nil {
+		return nil, err
+	}
+
+	if s.cacheService != nil {
+		if jsonBytes, err2 := json.Marshal(result); err2 == nil {
+			s.cacheService.Set(cacheKey, string(jsonBytes))
+		}
+	}
+
+	return result, nil
+}
+
+func (s *CivitaiService) doGetModel(modelID int) (*CivitaiModel, error) {
 	resp, err := s.client.R().Get(fmt.Sprintf("/models/%d", modelID))
 	if err != nil {
 		return nil, fmt.Errorf("civitai request failed: %w", err)
@@ -155,6 +377,31 @@ func (s *CivitaiService) GetModel(modelID int) (*CivitaiModel, error) {
 }
 
 func (s *CivitaiService) GetModelVersion(versionID int) (*CivitaiModelVersion, error) {
+	cacheKey := fmt.Sprintf("model_version_%d", versionID)
+	if s.cacheService != nil {
+		if cached, ok := s.cacheService.Get(cacheKey); ok {
+			var version CivitaiModelVersion
+			if err := json.Unmarshal([]byte(cached), &version); err == nil {
+				return &version, nil
+			}
+		}
+	}
+
+	result, err := s.doGetModelVersion(versionID)
+	if err != nil {
+		return nil, err
+	}
+
+	if s.cacheService != nil {
+		if jsonBytes, err2 := json.Marshal(result); err2 == nil {
+			s.cacheService.Set(cacheKey, string(jsonBytes))
+		}
+	}
+
+	return result, nil
+}
+
+func (s *CivitaiService) doGetModelVersion(versionID int) (*CivitaiModelVersion, error) {
 	resp, err := s.client.R().Get(fmt.Sprintf("/model-versions/%d", versionID))
 	if err != nil {
 		return nil, fmt.Errorf("civitai request failed: %w", err)
@@ -170,14 +417,46 @@ func (s *CivitaiService) GetModelVersion(versionID int) (*CivitaiModelVersion, e
 	return &version, nil
 }
 
-func (s *CivitaiService) GetDownloadURL(versionID int) (string, error) {
+func (s *CivitaiService) ResolveDownloadURL(rawURL string) (string, error) {
+	parsedURL, err := url.Parse(rawURL)
+	if err != nil {
+		return "", fmt.Errorf("parse url: %w", err)
+	}
+	downloadPath := parsedURL.Path
+	if parsedURL.RawQuery != "" {
+		downloadPath += "?" + parsedURL.RawQuery
+	}
+
+	downloadURL := fmt.Sprintf("%s://%s%s", parsedURL.Scheme, parsedURL.Host, downloadPath)
+	if parsedURL.Scheme == "" {
+		base, _ := url.Parse(s.client.BaseURL)
+		if base == nil {
+			base = &url.URL{Scheme: "https", Host: "civitai.com"}
+		}
+		downloadURL = fmt.Sprintf("%s://%s%s", base.Scheme, base.Host, downloadPath)
+	}
+
+	return s.followDownloadRedirect(downloadURL)
+}
+
+func (s *CivitaiService) GetDownloadURL(versionID int, fileID ...int) (string, error) {
 	rawBase := s.client.BaseURL
 	base, _ := url.Parse(rawBase)
 	if base == nil {
 		base = &url.URL{Scheme: "https", Host: "civitai.com"}
 	}
 	downloadURL := fmt.Sprintf("%s://%s/api/download/models/%d", base.Scheme, base.Host, versionID)
+	if len(fileID) > 0 && fileID[0] > 0 {
+		downloadURL = fmt.Sprintf("%s?fileId=%d", downloadURL, fileID[0])
+	}
+	return s.followDownloadRedirect(downloadURL)
+}
 
+func (s *CivitaiService) followDownloadRedirect(downloadURL string) (string, error) {
+	return s.resolveRedirect(downloadURL)
+}
+
+func (s *CivitaiService) resolveRedirect(downloadURL string) (string, error) {
 	httpClient := &http.Client{
 		Timeout: s.client.GetClient().Timeout,
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {
@@ -201,12 +480,14 @@ func (s *CivitaiService) GetDownloadURL(versionID int) (string, error) {
 
 	resp, err := httpClient.Do(req)
 	if err != nil {
-		return "", fmt.Errorf("download request failed: %w", err)
+		return "", fmt.Errorf("download request to %s failed: %w", downloadURL, err)
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusFound && resp.StatusCode != http.StatusTemporaryRedirect && resp.StatusCode != http.StatusMovedPermanently {
-		return "", fmt.Errorf("unexpected status %d, expected redirect", resp.StatusCode)
+		body := make([]byte, 512)
+		n, _ := resp.Body.Read(body)
+		return "", fmt.Errorf("status %d from %s: %s", resp.StatusCode, downloadURL, string(body[:n]))
 	}
 
 	location := resp.Header.Get("Location")

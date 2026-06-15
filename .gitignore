@@ -4,6 +4,7 @@ uploads/
 docs/
 *.exe
 config.yaml
+civitai_cache.db
 
 node_modules/
 dist/

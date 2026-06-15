@@ -17,13 +17,24 @@ type UpdateProfileRequest struct {
 }
 
 type CreateWorkflowRequest struct {
-	Title        string `json:"title" binding:"required,max=256"`
-	Description  string `json:"description"`
-	WorkflowJSON string `json:"workflow_json" binding:"required"`
-	CoverURL     string `json:"cover_url"`
-	Category     string `json:"category"`
-	Tags         string `json:"tags"`
-	IsPublic     bool   `json:"is_public"`
+	Title        string                 `json:"title" binding:"required,max=256"`
+	Description  string                 `json:"description"`
+	WorkflowJSON string                 `json:"workflow_json" binding:"required"`
+	CoverURL     string                 `json:"cover_url"`
+	Category     string                 `json:"category"`
+	Tags         string                 `json:"tags"`
+	IsPublic     bool                   `json:"is_public"`
+	ModelRefs    []CreateModelRefRequest `json:"model_refs"`
+}
+
+type CreateModelRefRequest struct {
+	ModelName        string `json:"model_name"`
+	ModelType        string `json:"model_type"`
+	NodeID           string `json:"node_id"`
+	CivitaiModelID   int    `json:"civitai_model_id"`
+	CivitaiVersionID int    `json:"civitai_version_id"`
+	DownloadURL      string `json:"download_url"`
+	PreviewURL       string `json:"preview_url"`
 }
 
 type UpdateWorkflowRequest struct {
@@ -62,4 +73,8 @@ type VerifyCodeRequest struct {
 type ResendCodeRequest struct {
 	Email string `json:"email" binding:"required,email"`
 	Type  string `json:"type" binding:"oneof=register reset_password"`
+}
+
+type UpdateSettingsRequest struct {
+	PrivateFavorites *bool `json:"private_favorites"`
 }

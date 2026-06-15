@@ -13,7 +13,7 @@
 
     <!-- Content -->
     <template v-else-if="workflow">
-      <NuxtLink to="/" class="inline-flex items-center gap-1 text-sm text-gray-400 hover:text-white mb-6 transition-colors">
+      <NuxtLink to="/workflows" class="inline-flex items-center gap-1 text-sm text-gray-400 hover:text-white mb-6 transition-colors">
         ← Back to Explore
       </NuxtLink>
 
@@ -22,7 +22,7 @@
         <div class="lg:col-span-2 space-y-6">
           <!-- Cover -->
           <div v-if="workflow.cover_url" class="aspect-video bg-gray-900 rounded-xl overflow-hidden border border-gray-800">
-            <img :src="workflow.cover_url" :alt="workflow.title" class="w-full h-full object-cover" />
+            <img :src="coverUrl" :alt="workflow.title" class="w-full h-full object-cover" />
           </div>
 
           <!-- Workflow JSON File -->
@@ -51,28 +51,35 @@
                 :key="ref.id"
                 class="flex items-center justify-between p-3 rounded-lg bg-gray-800"
               >
-                <div class="min-w-0 flex-1">
-                  <p class="text-sm text-white truncate">{{ ref.model_name }}</p>
-                  <p class="text-xs text-gray-500 mt-0.5">
-                    <span class="px-1.5 py-0.5 rounded bg-purple-600/20 text-purple-400 text-xs mr-1">{{ ref.model_type }}</span>
-                    Node: {{ ref.node_id }}
-                  </p>
-                </div>
-                <a
+                <NuxtLink
                   v-if="ref.civitai_model_id"
-                  :href="`/models/${ref.civitai_model_id}`"
-                  class="flex-shrink-0 ml-3 px-3 py-1.5 text-xs rounded-lg bg-purple-600/20 text-purple-400 border border-purple-600/30 hover:bg-purple-600/40 transition-colors"
+                  :to="`/models/${ref.civitai_model_id}`"
+                  class="flex items-center gap-3 min-w-0 flex-1 hover:opacity-80 transition-opacity"
                 >
-                  View
-                </a>
-                <a
-                  v-else-if="ref.download_url"
-                  :href="ref.download_url"
-                  target="_blank"
-                  class="flex-shrink-0 ml-3 px-3 py-1.5 text-xs rounded-lg border border-gray-700 text-gray-400 hover:text-white hover:border-gray-500 transition-colors"
-                >
-                  Search
-                </a>
+                  <img
+                    v-if="ref.preview_url"
+                    :src="ref.preview_url"
+                    class="w-10 h-10 rounded-lg object-cover flex-shrink-0 bg-gray-700"
+                  />
+                  <div class="min-w-0">
+                    <p class="text-sm text-white truncate">{{ ref.model_name }}</p>
+                    <p class="text-xs text-gray-500 mt-0.5">
+                      <span class="px-1.5 py-0.5 rounded bg-purple-600/20 text-purple-400 text-xs mr-1">{{ ref.model_type }}</span>
+                      Node: {{ ref.node_id }}
+                    </p>
+                  </div>
+                  <span class="flex-shrink-0 ml-2 px-2 py-1 text-xs rounded bg-purple-600/20 text-purple-400 border border-purple-600/30">View</span>
+                </NuxtLink>
+                <div v-else class="flex items-center gap-3 min-w-0 flex-1">
+                  <div class="w-10 h-10 rounded-lg bg-gray-700 flex items-center justify-center text-gray-500 text-xs flex-shrink-0">M</div>
+                  <div class="min-w-0">
+                    <p class="text-sm text-white truncate">{{ ref.model_name }}</p>
+                    <p class="text-xs text-gray-500 mt-0.5">
+                      <span class="px-1.5 py-0.5 rounded bg-purple-600/20 text-purple-400 text-xs mr-1">{{ ref.model_type }}</span>
+                      Node: {{ ref.node_id }}
+                    </p>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -85,6 +92,14 @@
               {{ workflow.category }}
             </span>
             <h1 class="text-2xl font-bold text-white mt-2">{{ workflow.title }}</h1>
+            <button
+              v-if="user && workflow.user?.id === user.id"
+              @click="deleteWorkflow"
+              :disabled="deleting"
+              class="mt-3 px-3 py-1.5 text-xs rounded-lg border border-red-800 text-red-400 hover:bg-red-600/20 hover:text-red-300 transition-colors disabled:opacity-50"
+            >
+              {{ deleting ? 'Deleting...' : 'Delete' }}
+            </button>
           </div>
 
           <p class="text-gray-400 text-sm leading-relaxed prose prose-invert max-w-none" v-html="workflow.description || 'No description'"></p>
@@ -101,22 +116,36 @@
           </div>
 
           <!-- Stats -->
-          <div class="flex gap-4 p-3 rounded-lg bg-gray-900 border border-gray-800">
-            <div class="text-center">
-              <p class="text-lg font-bold text-white">{{ workflow.like_count || 0 }}</p>
-              <p class="text-xs text-gray-500">Likes</p>
+          <div class="flex gap-2 p-3 rounded-lg bg-gray-900 border border-gray-800 flex-wrap">
+            <button
+              @click="toggleLike"
+              :disabled="likeLoading"
+              class="flex items-center gap-1 px-3 py-1.5 text-xs rounded-lg transition-colors"
+              :class="workflow.is_liked ? 'bg-pink-600/20 text-pink-400 border border-pink-600/30' : 'bg-gray-800 text-gray-400 hover:text-white border border-gray-700'"
+            >
+              <span>{{ workflow.is_liked ? '❤' : '🤍' }}</span>
+              <span class="font-bold">{{ workflow.like_count || 0 }}</span>
+              <span class="hidden sm:inline">Likes</span>
+            </button>
+            <button
+              @click="toggleStar"
+              :disabled="starLoading"
+              class="flex items-center gap-1 px-3 py-1.5 text-xs rounded-lg transition-colors"
+              :class="workflow.is_starred ? 'bg-amber-600/20 text-amber-400 border border-amber-600/30' : 'bg-gray-800 text-gray-400 hover:text-white border border-gray-700'"
+            >
+              <span>{{ workflow.is_starred ? '★' : '☆' }}</span>
+              <span class="font-bold">{{ workflow.star_count || 0 }}</span>
+              <span class="hidden sm:inline">Stars</span>
+            </button>
+            <div class="flex items-center gap-1 px-3 py-1.5 text-xs text-gray-400">
+              <span>👁</span>
+              <span class="font-bold">{{ workflow.view_count || 0 }}</span>
+              <span class="hidden sm:inline">Views</span>
             </div>
-            <div class="text-center">
-              <p class="text-lg font-bold text-white">{{ workflow.star_count || 0 }}</p>
-              <p class="text-xs text-gray-500">Stars</p>
-            </div>
-            <div class="text-center">
-              <p class="text-lg font-bold text-white">{{ workflow.view_count || 0 }}</p>
-              <p class="text-xs text-gray-500">Views</p>
-            </div>
-            <div class="text-center">
-              <p class="text-lg font-bold text-white">{{ workflow.comment_count || 0 }}</p>
-              <p class="text-xs text-gray-500">Comments</p>
+            <div class="flex items-center gap-1 px-3 py-1.5 text-xs text-gray-400">
+              <span>💬</span>
+              <span class="font-bold">{{ workflow.comment_count || 0 }}</span>
+              <span class="hidden sm:inline">Comments</span>
             </div>
           </div>
 
@@ -132,17 +161,88 @@
           </div>
         </div>
       </div>
+
+      <!-- Comments -->
+      <div class="mt-10 border-t border-gray-800 pt-8">
+        <h3 class="text-sm font-semibold text-gray-300 mb-4">Comments ({{ totalComments }})</h3>
+
+        <!-- New Comment -->
+        <div v-if="token" class="mb-6">
+          <textarea
+            v-model="newComment"
+            rows="2"
+            placeholder="Write a comment..."
+            class="w-full px-3 py-2 text-sm rounded-lg bg-gray-900 border border-gray-700 text-white placeholder-gray-500 focus:outline-none focus:border-purple-600 resize-none"
+          ></textarea>
+          <button
+            @click="submitComment"
+            :disabled="!newComment.trim() || commentSubmitting"
+            class="mt-2 px-4 py-1.5 text-xs rounded-lg bg-purple-600 text-white hover:bg-purple-500 disabled:opacity-50 transition-colors"
+          >
+            {{ commentSubmitting ? '...' : 'Post' }}
+          </button>
+        </div>
+        <NuxtLink v-else :to="`/login?redirect=/workflows/${workflow?.id}`" class="inline-block mb-6 text-sm text-purple-400 hover:text-purple-300">
+          Login to comment
+        </NuxtLink>
+
+        <!-- Comment List -->
+        <div v-if="comments.length > 0" class="space-y-3">
+          <div v-for="c in comments" :key="c.id" class="p-3 rounded-lg bg-gray-900 border border-gray-800">
+            <div class="flex items-center gap-2 mb-2">
+              <div class="w-6 h-6 rounded-full bg-purple-600 flex items-center justify-center text-white font-bold text-xs">
+                {{ c.user?.username?.charAt(0).toUpperCase() }}
+              </div>
+              <span class="text-sm text-white">{{ c.user?.username }}</span>
+              <span class="text-xs text-gray-500">{{ c.created_at?.slice(0, 10) }}</span>
+              <button
+                v-if="token && user && c.user?.id === user.id"
+                @click="deleteComment(c.id)"
+                class="ml-auto text-xs text-gray-500 hover:text-red-400"
+              >Delete</button>
+            </div>
+            <p class="text-sm text-gray-300">{{ c.content }}</p>
+          </div>
+        </div>
+        <div v-else-if="!loadingComments" class="text-sm text-gray-500">No comments yet.</div>
+
+        <div v-if="comments.length < totalComments" class="mt-4 text-center">
+          <button @click="loadMoreComments" class="text-sm text-purple-400 hover:text-purple-300">Load more</button>
+        </div>
+      </div>
     </template>
   </div>
 </template>
 
 <script setup lang="ts">
 const route = useRoute()
+const config = useRuntimeConfig()
 const api = useAPI()
+const token = useCookie('token')
 
 const workflow = ref<any>(null)
+const user = ref<any>(null)
 const loading = ref(true)
 const error = ref('')
+
+const coverUrl = computed(() => {
+  const u = workflow.value?.cover_url
+  if (!u) return ''
+  if (u.startsWith('http')) return u
+  const serverBase = config.public.apiBase.replace(/\/api\/v1$/, '')
+  return serverBase + '/' + u.replace(/^\//, '')
+})
+
+const likeLoading = ref(false)
+const starLoading = ref(false)
+const deleting = ref(false)
+
+const comments = ref<any[]>([])
+const totalComments = ref(0)
+const commentPage = ref(1)
+const newComment = ref('')
+const commentSubmitting = ref(false)
+const loadingComments = ref(false)
 
 function downloadJson() {
   if (!workflow.value?.workflow_json) return
@@ -153,6 +253,106 @@ function downloadJson() {
   a.download = `workflow-${workflow.value.id || 'download'}.json`
   a.click()
   URL.revokeObjectURL(url)
+}
+
+async function toggleLike() {
+  if (!token.value) { navigateTo(`/login?redirect=/workflows/${workflow.value.id}`); return }
+  likeLoading.value = true
+  try {
+    if (workflow.value.is_liked) {
+      await api.unlikeWorkflow(workflow.value.id)
+      workflow.value.is_liked = false
+      workflow.value.like_count--
+    } else {
+      await api.likeWorkflow(workflow.value.id)
+      workflow.value.is_liked = true
+      workflow.value.like_count++
+    }
+  } catch { /* ignore */ }
+  finally { likeLoading.value = false }
+}
+
+async function toggleStar() {
+  if (!token.value) { navigateTo(`/login?redirect=/workflows/${workflow.value.id}`); return }
+  starLoading.value = true
+  try {
+    if (workflow.value.is_starred) {
+      await api.unstarWorkflow(workflow.value.id)
+      workflow.value.is_starred = false
+      workflow.value.star_count--
+    } else {
+      await api.starWorkflow(workflow.value.id)
+      workflow.value.is_starred = true
+      workflow.value.star_count++
+    }
+  } catch { /* ignore */ }
+  finally { starLoading.value = false }
+}
+
+async function deleteWorkflow() {
+  if (!confirm('Delete this workflow?')) return
+  deleting.value = true
+  try {
+    const res = await api.deleteWorkflow(workflow.value.id)
+    if (res.code === 0) {
+      navigateTo('/workflows')
+    }
+  } catch { /* ignore */ }
+  finally { deleting.value = false }
+}
+
+async function fetchComments(reset = false) {
+  if (reset) { commentPage.value = 1; comments.value = [] }
+  loadingComments.value = true
+  try {
+    const res = await api.getComments(workflow.value.id, commentPage.value)
+    if (res.code === 0) {
+      if (reset) {
+        comments.value = res.data.list || []
+      } else {
+        comments.value.push(...(res.data.list || []))
+      }
+      totalComments.value = res.data.total || 0
+    }
+  } catch { /* ignore */ }
+  finally { loadingComments.value = false }
+}
+
+async function submitComment() {
+  if (!newComment.value.trim()) return
+  commentSubmitting.value = true
+  try {
+    const res = await api.createComment(workflow.value.id, newComment.value.trim())
+    if (res.code === 0) {
+      newComment.value = ''
+      commentPage.value = 1
+      await fetchComments(true)
+      workflow.value.comment_count++
+    }
+  } catch { /* ignore */ }
+  finally { commentSubmitting.value = false }
+}
+
+async function deleteComment(commentId: number) {
+  try {
+    await api.deleteComment(workflow.value.id, commentId)
+    comments.value = comments.value.filter(c => c.id !== commentId)
+    totalComments.value--
+    workflow.value.comment_count--
+  } catch { /* ignore */ }
+}
+
+function loadMoreComments() {
+  commentPage.value++
+  fetchComments()
+}
+
+async function fetchUser() {
+  if (!token.value) return
+  try {
+    const res = await api.me()
+    if (res.code === 0) user.value = res.data
+  } catch { /* ignore */ }
 }
 
 onMounted(async () => {
@@ -168,6 +368,10 @@ onMounted(async () => {
     error.value = e.message || 'Failed to load'
   } finally {
     loading.value = false
+  }
+  await fetchUser()
+  if (workflow.value) {
+    await fetchComments(true)
   }
 })
 </script>

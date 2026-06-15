@@ -84,3 +84,14 @@ type Star struct {
 func (Star) TableName() string {
 	return "stars"
 }
+
+type CivitaiFavorite struct {
+	ID             uint      `gorm:"primaryKey" json:"id"`
+	UserID         uint      `gorm:"uniqueIndex:idx_fav_user_model;not null" json:"user_id"`
+	CivitaiModelID int       `gorm:"uniqueIndex:idx_fav_user_model;not null" json:"civitai_model_id"`
+	CreatedAt      time.Time `json:"created_at"`
+}
+
+func (CivitaiFavorite) TableName() string {
+	return "civitai_favorites"
+}

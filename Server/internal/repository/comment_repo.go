@@ -113,3 +113,25 @@ func (r *StarRepo) ListByUser(userID uint, page, pageSize int) ([]model.Workflow
 
 	return workflows, total, err
 }
+
+type CivitaiFavoriteRepo struct {
+	db *gorm.DB
+}
+
+func NewCivitaiFavoriteRepo(db *gorm.DB) *CivitaiFavoriteRepo {
+	return &CivitaiFavoriteRepo{db: db}
+}
+
+func (r *CivitaiFavoriteRepo) Create(fav *model.CivitaiFavorite) error {
+	return r.db.Create(fav).Error
+}
+
+func (r *CivitaiFavoriteRepo) Delete(userID uint, civitaiModelID int) error {
+	return r.db.Where("user_id = ? AND civitai_model_id = ?", userID, civitaiModelID).Delete(&model.CivitaiFavorite{}).Error
+}
+
+func (r *CivitaiFavoriteRepo) Exists(userID uint, civitaiModelID int) (bool, error) {
+	var count int64
+	err := r.db.Model(&model.CivitaiFavorite{}).Where("user_id = ? AND civitai_model_id = ?", userID, civitaiModelID).Count(&count).Error
+	return count > 0, err
+}

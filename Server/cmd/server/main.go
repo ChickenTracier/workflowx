@@ -11,6 +11,9 @@ import (
 	"wf-server/internal/config"
 	"wf-server/internal/model"
 	"wf-server/internal/router"
+
+	"github.com/glebarez/sqlite"
+	"gorm.io/gorm"
 )
 
 // @title           WF Server - ComfyUI Workflow Sharing
@@ -49,12 +52,33 @@ func main() {
 		log.Fatalf("failed to auto migrate: %v", err)
 	}
 
-	r := router.Setup(cfg, db)
+	cacheDB, err := initCacheDB()
+	if err != nil {
+		log.Printf("warning: failed to init cache db: %v (cache disabled)", err)
+	}
+
+	r := router.Setup(cfg, db, cacheDB)
 
 	log.Printf("server starting on %s", cfg.Server.Addr())
 	if err := r.Run(cfg.Server.Addr()); err != nil {
 		log.Fatalf("failed to start server: %v", err)
 	}
+}
+
+func initCacheDB() (*gorm.DB, error) {
+	cachePath := filepath.Join(filepath.Dir(os.Args[0]), "civitai_cache.db")
+	if _, err := os.Stat(cachePath); os.IsNotExist(err) {
+		cachePath = "civitai_cache.db"
+	}
+	db, err := gorm.Open(sqlite.Open(cachePath), &gorm.Config{})
+	if err != nil {
+		return nil, err
+	}
+	if err := db.AutoMigrate(&model.CivitaiCache{}, &model.CivitaiLocalIndex{}); err != nil {
+		return nil, err
+	}
+	log.Printf("cache db: %s", cachePath)
+	return db, nil
 }
 
 func findConfig() string {

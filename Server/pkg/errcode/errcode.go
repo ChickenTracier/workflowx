@@ -6,6 +6,7 @@ const (
 	ErrorParamInvalid      = 40000
 	ErrorUnauthorized      = 40100
 	ErrorTokenExpired      = 40101
+	ErrorTokenInvalid      = 40102
 	ErrorForbidden         = 40300
 	ErrorNotFound          = 40400
 	ErrorConflict          = 40900
@@ -18,6 +19,7 @@ var messages = map[int]string{
 	ErrorParamInvalid:      "invalid parameter",
 	ErrorUnauthorized:      "unauthorized",
 	ErrorTokenExpired:      "token expired",
+	ErrorTokenInvalid:      "invalid token",
 	ErrorForbidden:         "forbidden",
 	ErrorNotFound:          "not found",
 	ErrorConflict:          "resource conflict",

@@ -115,12 +115,13 @@ type Claims struct {
 }
 
 func (s *AuthService) generateToken(userID uint, username string, ttl time.Duration) (string, error) {
+	now := time.Now()
 	claims := Claims{
 		UserID:   userID,
 		Username: username,
 		RegisteredClaims: jwt.RegisteredClaims{
-			ExpiresAt: jwt.NewNumericDate(time.Now().Add(ttl)),
-			IssuedAt:  jwt.NewNumericDate(time.Now()),
+			ExpiresAt: jwt.NewNumericDate(now.Add(ttl)),
+			IssuedAt:  jwt.NewNumericDate(now),
 		},
 	}
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
@@ -130,7 +131,7 @@ func (s *AuthService) generateToken(userID uint, username string, ttl time.Durat
 func (s *AuthService) ParseToken(tokenStr string) (*Claims, error) {
 	token, err := jwt.ParseWithClaims(tokenStr, &Claims{}, func(t *jwt.Token) (interface{}, error) {
 		return []byte(s.jwtCfg.Secret), nil
-	})
+	}, jwt.WithLeeway(30*time.Second))
 	if err != nil {
 		return nil, err
 	}

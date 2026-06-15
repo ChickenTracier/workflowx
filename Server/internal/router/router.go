@@ -13,7 +13,7 @@ import (
 	"gorm.io/gorm"
 )
 
-func Setup(cfg *config.Config, db *gorm.DB) *gin.Engine {
+func Setup(cfg *config.Config, db *gorm.DB, cacheDB *gorm.DB) *gin.Engine {
 	if cfg.Server.Mode == "release" {
 		gin.SetMode(gin.ReleaseMode)
 	}
@@ -33,15 +33,21 @@ func Setup(cfg *config.Config, db *gorm.DB) *gin.Engine {
 	starRepo := repository.NewStarRepo(db)
 	modelRefRepo := repository.NewModelRefRepo(db)
 	verifyRepo := repository.NewVerifyRepo(db)
+	civitaiFavoriteRepo := repository.NewCivitaiFavoriteRepo(db)
 
 	emailService := service.NewEmailService(cfg.SMTP)
 	verifyService := service.NewVerifyService(verifyRepo, userRepo, emailService)
 
 	authService := service.NewAuthService(userRepo, cfg.JWT, verifyService)
-	civitaiService := service.NewCivitaiService(cfg.Civitai)
+	civitaiService := service.NewCivitaiService(cfg.Civitai, func() *service.CacheService {
+		if cacheDB != nil {
+			return service.NewCacheService(cacheDB, cfg.Civitai.CacheTTL)
+		}
+		return nil
+	}())
 
-	authHandler := handler.NewAuthHandler(authService)
-	civitaiHandler := handler.NewCivitaiHandler(civitaiService, authService)
+	authHandler := handler.NewAuthHandler(authService, userRepo)
+	civitaiHandler := handler.NewCivitaiHandler(civitaiService, authService, civitaiFavoriteRepo)
 	uploadHandler := handler.NewUploadHandler(cfg.Upload)
 	verifyHandler := handler.NewVerifyHandler(verifyService)
 
@@ -61,6 +67,7 @@ func Setup(cfg *config.Config, db *gorm.DB) *gin.Engine {
 			auth.POST("/register", authHandler.Register)
 			auth.POST("/login", authHandler.Login)
 			auth.GET("/me", middleware.Auth(authService), authHandler.Me)
+			auth.PATCH("/settings", middleware.Auth(authService), authHandler.UpdateSettings)
 			auth.POST("/verify-email", verifyHandler.VerifyEmail)
 			auth.POST("/verify-code", verifyHandler.VerifyByCode)
 			auth.POST("/resend-code", verifyHandler.ResendCode)
@@ -70,8 +77,17 @@ func Setup(cfg *config.Config, db *gorm.DB) *gin.Engine {
 		{
 			models.GET("/search", civitaiHandler.SearchModels)
 			models.GET("/download/:id", civitaiHandler.DownloadModel)
+			models.GET("/download-url", civitaiHandler.DownloadByURL)
 			models.GET("/versions/:id", civitaiHandler.GetModelVersion)
 			models.GET("/:id", civitaiHandler.GetModel)
+		}
+
+		modelStar := api.Group("/models")
+		modelStar.Use(middleware.Auth(authService))
+		{
+			modelStar.POST("/:id/star", civitaiHandler.StarModel)
+			modelStar.DELETE("/:id/star", civitaiHandler.UnstarModel)
+			modelStar.GET("/:id/starred", civitaiHandler.IsModelStarred)
 		}
 
 		api.GET("/workflows", workflowHandler.List)

@@ -40,6 +40,7 @@ func AutoMigrate(db *gorm.DB) error {
 		&Comment{},
 		&Like{},
 		&Star{},
+		&CivitaiFavorite{},
 		&VerificationCode{},
 	)
 }

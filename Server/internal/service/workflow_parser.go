@@ -26,20 +26,52 @@ type ExtractedModel struct {
 }
 
 var modelNodeTypes = map[string]string{
+	// Checkpoints
 	"CheckpointLoaderSimple": "Checkpoint",
 	"CheckpointLoader":       "Checkpoint",
-	"LoraLoader":             "LoRA",
-	"LoraLoaderModelOnly":    "LoRA",
-	"VAELoader":              "VAE",
-	"ControlNetLoader":       "ControlNet",
-	"UpscaleModelLoader":     "Upscaler",
-	"CLIPLoader":             "TextualInversion",
-	"CLIPVisionLoader":       "CLIP",
-	"StyleModelLoader":       "Style",
 	"unCLIPCheckpointLoader": "Checkpoint",
-	"GLIGENLoader":           "GLIGEN",
-	"HypernetworkLoader":     "Hypernetwork",
-	"DiffControlNetLoader":   "ControlNet",
+	"Load Checkpoint":        "Checkpoint",
+	"Checkpoint Loader (Simple)": "Checkpoint",
+
+	// LoRA
+	"LoraLoader":          "LoRA",
+	"LoraLoaderModelOnly": "LoRA",
+	"LoRALoader":          "LoRA",
+	"Lora Loader":         "LoRA",
+
+	// VAE
+	"VAELoader": "VAE",
+	"VAE Loader": "VAE",
+
+	// ControlNet
+	"ControlNetLoader":         "ControlNet",
+	"DiffControlNetLoader":     "ControlNet",
+	"ControlNetLoaderAdvanced": "ControlNet",
+	"ControlNetApply":          "ControlNet",
+	"ControlNetApplyAdvanced":  "ControlNet",
+
+	// Upscale
+	"UpscaleModelLoader": "Upscaler",
+
+	// CLIP / Dual CLIP
+	"CLIPLoader":      "TextualInversion",
+	"CLIPVisionLoader": "CLIP",
+	"DualCLIPLoader":   "CLIP",
+
+	// IP-Adapter
+	"IPAdapterModelLoader":   "IPAdapter",
+	"IPAdapterUnifiedLoader": "IPAdapter",
+
+	// UNET / DiT
+	"UNETLoader":   "UNET",
+	"UNET Loader":  "UNET",
+
+	// Other
+	"StyleModelLoader":   "Style",
+	"GLIGENLoader":       "GLIGEN",
+	"HypernetworkLoader": "Hypernetwork",
+	"PhotoMakerLoader":   "PhotoMaker",
+	"InstantIDModelLoader": "InstantID",
 }
 
 var civitaiURLPattern = regexp.MustCompile(`civitai\.com/models/(\d+)`)
@@ -90,16 +122,43 @@ func ParseWorkflowModels(workflowJSON string) ([]ExtractedModel, error) {
 
 func tryGUIFormat(node ComfyNode, nodeType string) string {
 	keyMap := map[string]string{
-		"CheckpointLoaderSimple": "ckpt_name",
-		"CheckpointLoader":       "ckpt_name",
-		"LoraLoader":             "lora_name",
-		"LoraLoaderModelOnly":    "lora_name",
-		"VAELoader":              "vae_name",
-		"ControlNetLoader":       "control_net_name",
-		"UpscaleModelLoader":     "model_name",
-		"CLIPLoader":             "clip_name",
-		"CLIPVisionLoader":       "clip_name",
-		"StyleModelLoader":       "style_model_name",
+		"CheckpointLoaderSimple":   "ckpt_name",
+		"CheckpointLoader":         "ckpt_name",
+		"unCLIPCheckpointLoader":   "ckpt_name",
+		"Load Checkpoint":          "ckpt_name",
+		"Checkpoint Loader (Simple)": "ckpt_name",
+
+		"LoraLoader":           "lora_name",
+		"LoraLoaderModelOnly":  "lora_name",
+		"LoRALoader":           "lora_name",
+		"Lora Loader":          "lora_name",
+
+		"VAELoader":   "vae_name",
+		"VAE Loader":  "vae_name",
+
+		"ControlNetLoader":         "control_net_name",
+		"DiffControlNetLoader":     "control_net_name",
+		"ControlNetLoaderAdvanced": "control_net_name",
+		"ControlNetApply":          "control_net_name",
+		"ControlNetApplyAdvanced":  "control_net_name",
+
+		"UpscaleModelLoader": "model_name",
+
+		"CLIPLoader":      "clip_name",
+		"CLIPVisionLoader": "clip_name",
+		"DualCLIPLoader":   "clip_name",
+
+		"IPAdapterModelLoader":   "model_name",
+		"IPAdapterUnifiedLoader": "model_name",
+
+		"UNETLoader":  "model_name",
+		"UNET Loader": "model_name",
+
+		"StyleModelLoader":   "style_model_name",
+		"GLIGENLoader":       "model_name",
+		"HypernetworkLoader": "model_name",
+		"PhotoMakerLoader":   "model_name",
+		"InstantIDModelLoader": "model_name",
 	}
 	key := keyMap[nodeType]
 	if key == "" {
@@ -116,18 +175,48 @@ func tryAPIFormat(node ComfyNode, nodeType string) string {
 		return ""
 	}
 	idxMap := map[string]int{
-		"CheckpointLoaderSimple": 0,
-		"CheckpointLoader":       0,
-		"LoraLoader":             0,
-		"LoraLoaderModelOnly":    0,
-		"VAELoader":              0,
-		"ControlNetLoader":       0,
-		"UpscaleModelLoader":     0,
-		"CLIPLoader":             0,
-		"CLIPVisionLoader":       0,
-		"StyleModelLoader":       0,
+		"CheckpointLoaderSimple":   0,
+		"CheckpointLoader":         0,
+		"unCLIPCheckpointLoader":   0,
+		"Load Checkpoint":          0,
+		"Checkpoint Loader (Simple)": 0,
+
+		"LoraLoader":          0,
+		"LoraLoaderModelOnly": 0,
+		"LoRALoader":          0,
+		"Lora Loader":         0,
+
+		"VAELoader":  0,
+		"VAE Loader": 0,
+
+		"ControlNetLoader":         0,
+		"DiffControlNetLoader":     0,
+		"ControlNetLoaderAdvanced": 0,
+		"ControlNetApply":          0,
+		"ControlNetApplyAdvanced":  0,
+
+		"UpscaleModelLoader": 0,
+
+		"CLIPLoader":      0,
+		"CLIPVisionLoader": 0,
+		"DualCLIPLoader":   0,
+
+		"IPAdapterModelLoader":   0,
+		"IPAdapterUnifiedLoader": 0,
+
+		"UNETLoader":  0,
+		"UNET Loader": 0,
+
+		"StyleModelLoader":   0,
+		"GLIGENLoader":       0,
+		"HypernetworkLoader": 0,
+		"PhotoMakerLoader":   0,
+		"InstantIDModelLoader": 0,
 	}
-	idx := idxMap[nodeType]
+	idx, ok := idxMap[nodeType]
+	if !ok {
+		idx = 0
+	}
 	if idx >= len(node.WidgetsValues) {
 		return ""
 	}

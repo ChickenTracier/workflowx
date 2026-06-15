@@ -1,0 +1,513 @@
+{
+  "id": 257749,
+  "name": "Pony Diffusion V6 XL",
+  "description": "tldr",
+  "allowNoCredit": false,
+  "allowCommercialUse": "{Image,RentCivit}",
+  "allowDerivatives": true,
+  "allowDifferentLicense": false,
+  "type": "Checkpoint",
+  "minor": false,
+  "sfwOnly": false,
+  "poi": false,
+  "nsfw": false,
+  "nsfwLevel": 7,
+  "availability": "Public",
+  "userId": 492754,
+  "cosmetic": null,
+  "supportsGeneration": true,
+  "stats": {
+    "downloadCount": 995188,
+    "thumbsUpCount": 76020,
+    "thumbsDownCount": 333,
+    "commentCount": 1647,
+    "tippedAmountCount": 1036499
+  },
+  "creator": {
+    "username": "PurpleSmartAI",
+    "image": "https://image.civitai.com/xG1nkqKTMzGDvpLrqFT7WA/60a1a061-10ef-4bf5-a081-13a1a578fbc6/width=96/PurpleSmartAI.jpeg"
+  },
+  "tags": [
+    "western art",
+    "my little pony",
+    "base model"
+  ],
+  "modelVersions": [
+    {
+      "id": 290640,
+      "index": 0,
+      "name": "V6 (start with this one)",
+      "baseModel": "Pony",
+      "baseModelType": "Standard",
+      "createdAt": "2024-01-08T01:54:45.998Z",
+      "publishedAt": "2026-04-29T20:17:54.942Z",
+      "status": "Published",
+      "availability": "Public",
+      "nsfwLevel": 3,
+      "vaeId": 155933,
+      "covered": true,
+      "stats": {
+        "downloadCount": 921181,
+        "thumbsUpCount": 71918,
+        "thumbsDownCount": 328
+      },
+      "files": [
+        {
+          "id": 228616,
+          "sizeKB": 6775430.71289063,
+          "name": "ponyDiffusionV6XL_v6StartWithThisOne.safetensors",
+          "type": "Model",
+          "pickleScanResult": "Success",
+          "pickleScanMessage": "No Pickle imports",
+          "virusScanResult": "Success",
+          "virusScanMessage": null,
+          "scannedAt": "2025-09-30T18:34:49.911Z",
+          "metadata": {
+            "format": "SafeTensor",
+            "size": "pruned",
+            "fp": "fp16"
+          },
+          "hashes": {
+            "AutoV1": "E577480D",
+            "AutoV2": "67AB2FD8EC",
+            "SHA256": "67AB2FD8EC439A89B3FEDB15CC65F54336AF163C7EB5E4F2ACC98F090A29B0B3",
+            "CRC32": "CFAD6694",
+            "BLAKE3": "E0BB278C0127A4AC4267498174E0226D6A0A77A636BDF82B770CF05D5B85D3CA",
+            "AutoV3": "E023C143436D"
+          },
+          "downloadUrl": "https://civitai.com/api/download/models/290640",
+          "primary": true
+        },
+        {
+          "id": 233666,
+          "sizeKB": 326798.009765625,
+          "name": "sdxl_vae.safetensors",
+          "type": "VAE",
+          "pickleScanResult": "Success",
+          "pickleScanMessage": "No Pickle imports",
+          "virusScanResult": "Success",
+          "virusScanMessage": null,
+          "scannedAt": "2024-01-12T23:21:01.892Z",
+          "metadata": {
+            "format": "SafeTensor"
+          },
+          "hashes": {
+            "AutoV1": "584F63AB",
+            "AutoV2": "235745AF8D",
+            "SHA256": "235745AF8D86BF4A4C1B5B4F529868B37019A10F7C0B2E79AD0ABCA3A22BC6E1",
+            "CRC32": "5BB75FB4",
+            "BLAKE3": "D46EB6988A26BCAF9E9CFA5E5C6264C4EE1A70F2018F33B8BC2DD7CA0681B490",
+            "AutoV3": "55F20A1016E7"
+          },
+          "downloadUrl": "https://civitai.com/api/download/models/290640?type=VAE&format=SafeTensor"
+        }
+      ],
+      "images": [
+        {
+          "url": "https://image.civitai.com/xG1nkqKTMzGDvpLrqFT7WA/4790674c-e16d-4dc7-b384-af4381fcfa3f/original=true/5706937.jpeg",
+          "nsfwLevel": 1,
+          "width": 1200,
+          "height": 1600,
+          "hash": "UAGtHoRs0dxUKH;^J8OG0z%N{goN0MwM$%V=",
+          "type": "image",
+          "minor": false,
+          "poi": false,
+          "hasMeta": false,
+          "hasPositivePrompt": false,
+          "onSite": false,
+          "remixOfId": null
+        },
+        {
+          "url": "https://image.civitai.com/xG1nkqKTMzGDvpLrqFT7WA/ca18d37e-be8b-4a32-99d4-24e25b061a97/original=true/5275260.jpeg",
+          "nsfwLevel": 1,
+          "width": 950,
+          "height": 950,
+          "hash": "UVM7fUEM~pv}_NRPxaxurC%1NHX9_3x]S$Mx",
+          "type": "image",
+          "minor": false,
+          "poi": false,
+          "hasMeta": false,
+          "hasPositivePrompt": false,
+          "onSite": false,
+          "remixOfId": null
+        },
+        {
+          "url": "https://image.civitai.com/xG1nkqKTMzGDvpLrqFT7WA/f1d3824f-5dae-4139-86cc-ad755fb93463/original=true/5305869.jpeg",
+          "nsfwLevel": 1,
+          "width": 1152,
+          "height": 896,
+          "hash": "U9IEqd9F_M=v00tQ0gD+_LozM|xaTdRk=_-n",
+          "type": "image",
+          "minor": false,
+          "poi": false,
+          "hasMeta": true,
+          "hasPositivePrompt": true,
+          "onSite": false,
+          "remixOfId": null
+        },
+        {
+          "url": "https://image.civitai.com/xG1nkqKTMzGDvpLrqFT7WA/7a167c45-98c0-4bb2-a752-d0c2f59416bb/original=true/5306294.jpeg",
+          "nsfwLevel": 1,
+          "width": 896,
+          "height": 1152,
+          "hash": "UCHny#N200s:01xVrxof_5s:tVR-9mRoS~Rk",
+          "type": "image",
+          "minor": false,
+          "poi": false,
+          "hasMeta": true,
+          "hasPositivePrompt": true,
+          "onSite": false,
+          "remixOfId": null
+        },
+        {
+          "url": "https://image.civitai.com/xG1nkqKTMzGDvpLrqFT7WA/227f8314-1d23-47f6-a0a9-64c2f99b221d/original=true/5295116.jpeg",
+          "nsfwLevel": 1,
+          "width": 896,
+          "height": 1152,
+          "hash": "UaH-y5~VSNWU$+-p-:t7Rit7t2x[T0ocjYfP",
+          "type": "image",
+          "minor": false,
+          "poi": false,
+          "hasMeta": true,
+          "hasPositivePrompt": true,
+          "onSite": false,
+          "remixOfId": null
+        },
+        {
+          "url": "https://image.civitai.com/xG1nkqKTMzGDvpLrqFT7WA/dd8d8a1d-5106-411d-a7ba-996d77d6ff0e/original=true/5293056.jpeg",
+          "nsfwLevel": 1,
+          "width": 896,
+          "height": 1152,
+          "hash": "UBAdZcMy00x]_NRjMxW.4TR*.TRPR5S2ozr=",
+          "type": "image",
+          "minor": false,
+          "poi": false,
+          "hasMeta": true,
+          "hasPositivePrompt": true,
+          "onSite": false,
+          "remixOfId": null
+        },
+        {
+          "url": "https://image.civitai.com/xG1nkqKTMzGDvpLrqFT7WA/878ee113-8db8-4155-8967-4f77cfc4ab8c/original=true/5306585.jpeg",
+          "nsfwLevel": 1,
+          "width": 896,
+          "height": 1152,
+          "hash": "UALN-yH6_L{.EpS50+M$3-br]hxrGaw4]ioy",
+          "type": "image",
+          "minor": false,
+          "poi": false,
+          "hasMeta": true,
+          "hasPositivePrompt": true,
+          "onSite": false,
+          "remixOfId": null
+        },
+        {
+          "url": "https://image.civitai.com/xG1nkqKTMzGDvpLrqFT7WA/2134a392-39f6-4127-bba8-3c7d3cbb4f30/original=true/5293520.jpeg",
+          "nsfwLevel": 1,
+          "width": 896,
+          "height": 1152,
+          "hash": "UVJQ+wbJY4t4~AkWJWS5sRofRpbbX9r=niOF",
+          "type": "image",
+          "minor": false,
+          "poi": false,
+          "hasMeta": true,
+          "hasPositivePrompt": true,
+          "onSite": false,
+          "remixOfId": null
+        },
+        {
+          "url": "https://image.civitai.com/xG1nkqKTMzGDvpLrqFT7WA/4b1d4162-4d60-4309-8644-01bd3e35cf57/original=true/5307413.jpeg",
+          "nsfwLevel": 1,
+          "width": 1152,
+          "height": 896,
+          "hash": "UAHU:~4=?@.60nxZ56SKI.NHDk9at+ox=|aL",
+          "type": "image",
+          "minor": false,
+          "poi": false,
+          "hasMeta": true,
+          "hasPositivePrompt": true,
+          "onSite": false,
+          "remixOfId": null
+        },
+        {
+          "url": "https://image.civitai.com/xG1nkqKTMzGDvpLrqFT7WA/b3839da7-2486-4c01-9318-33a0d271f555/original=true/5293063.jpeg",
+          "nsfwLevel": 2,
+          "width": 896,
+          "height": 1152,
+          "hash": "UJE:SltS.TtlJ=V@IURkD%I9M_o#Vu%gt7og",
+          "type": "image",
+          "minor": false,
+          "poi": false,
+          "hasMeta": true,
+          "hasPositivePrompt": true,
+          "onSite": false,
+          "remixOfId": null
+        },
+        {
+          "url": "https://image.civitai.com/xG1nkqKTMzGDvpLrqFT7WA/07d7eba1-e02f-462c-ad77-a5e91c257a3c/original=true/5307774.jpeg",
+          "nsfwLevel": 1,
+          "width": 1152,
+          "height": 896,
+          "hash": "UEJt#b4:~V?b%g%2i^9GR5xaD%E2_3MxRk?b",
+          "type": "image",
+          "minor": false,
+          "poi": false,
+          "hasMeta": true,
+          "hasPositivePrompt": true,
+          "onSite": false,
+          "remixOfId": null
+        },
+        {
+          "url": "https://image.civitai.com/xG1nkqKTMzGDvpLrqFT7WA/410afe7a-13e1-479f-9420-f82277606f41/original=true/5293963.jpeg",
+          "nsfwLevel": 2,
+          "width": 896,
+          "height": 1152,
+          "hash": "USJaAf,?srAu}[RQS{S%9Gj0tPo|#SnOxan4",
+          "type": "image",
+          "minor": false,
+          "poi": false,
+          "hasMeta": true,
+          "hasPositivePrompt": true,
+          "onSite": false,
+          "remixOfId": null
+        },
+        {
+          "url": "https://image.civitai.com/xG1nkqKTMzGDvpLrqFT7WA/2bd1880d-309d-41f6-93de-57e401a19742/original=true/5308042.jpeg",
+          "nsfwLevel": 1,
+          "width": 896,
+          "height": 1152,
+          "hash": "UKH_lQ4:?GIU_2Io?HxusptQ4.%2~qX9MxnO",
+          "type": "image",
+          "minor": false,
+          "poi": false,
+          "hasMeta": true,
+          "hasPositivePrompt": true,
+          "onSite": false,
+          "remixOfId": null
+        },
+        {
+          "url": "https://image.civitai.com/xG1nkqKTMzGDvpLrqFT7WA/da94cb58-2410-4ab1-b0cd-17d76ee0bbe0/original=true/5294967.jpeg",
+          "nsfwLevel": 1,
+          "width": 896,
+          "height": 1152,
+          "hash": "UNIEX}JA_MM_-:tlS$v}Xmn$%2Rk%1%LoLkW",
+          "type": "image",
+          "minor": false,
+          "poi": false,
+          "hasMeta": true,
+          "hasPositivePrompt": true,
+          "onSite": false,
+          "remixOfId": null
+        },
+        {
+          "url": "https://image.civitai.com/xG1nkqKTMzGDvpLrqFT7WA/a51d187c-b96c-4ca6-9f4b-40ac2ce33063/original=true/5305274.jpeg",
+          "nsfwLevel": 1,
+          "width": 896,
+          "height": 1152,
+          "hash": "UUIq+FS#?]$%tPV@oLozS$jZeTX7^*oyM|aL",
+          "type": "image",
+          "minor": false,
+          "poi": false,
+          "hasMeta": true,
+          "hasPositivePrompt": true,
+          "onSite": false,
+          "remixOfId": null
+        }
+      ],
+      "downloadUrl": "https://civitai.com/api/download/models/290640"
+    },
+    {
+      "id": 298112,
+      "index": 1,
+      "name": "V6 Turbo DPO merge",
+      "baseModel": "Pony",
+      "baseModelType": "Standard",
+      "createdAt": "2024-01-14T05:48:46.399Z",
+      "publishedAt": "2024-01-14T06:59:00.622Z",
+      "status": "Published",
+      "availability": "Public",
+      "nsfwLevel": 5,
+      "description": "\u003Cp\u003EA merge of Pony Diffusion and SDXL Turbo + DPO done by Zatochu.\u003C/p\u003E\u003Cp\u003EMay degrade some of the PD character/composition understanding and makes things brighter but improves speed 2-3 times.\u003C/p\u003E\u003Cp\u003EUse Euler A at 10-15 steps and Scale of 2 to 3.\u003C/p\u003E",
+      "covered": false,
+      "stats": {
+        "downloadCount": 23118,
+        "thumbsUpCount": 5851,
+        "thumbsDownCount": 1
+      },
+      "files": [
+        {
+          "id": 234948,
+          "sizeKB": 6776592.68945313,
+          "name": "ponyDiffusionV6XL_v6TurboDPOMerge.safetensors",
+          "type": "Model",
+          "pickleScanResult": "Success",
+          "pickleScanMessage": "No Pickle imports",
+          "virusScanResult": "Success",
+          "virusScanMessage": null,
+          "scannedAt": "2025-10-07T19:42:39.924Z",
+          "metadata": {
+            "format": "SafeTensor",
+            "size": "full",
+            "fp": "fp16"
+          },
+          "hashes": {
+            "AutoV1": "16ECF898",
+            "AutoV2": "9322F9D91B",
+            "SHA256": "9322F9D91B28ABF09E4137BC02EC806AF23510221A164E71B81778E61CC3B4B2",
+            "CRC32": "BA201CAC",
+            "BLAKE3": "65B4E5A1E83C6A0133C1981C464E2F2D1ACA7ADE10BBC661C3C9EA63A848FE06",
+            "AutoV3": "85C6CF1A3114"
+          },
+          "downloadUrl": "https://civitai.com/api/download/models/298112",
+          "primary": true
+        }
+      ],
+      "images": [
+        {
+          "url": "https://image.civitai.com/xG1nkqKTMzGDvpLrqFT7WA/00e26c84-de8b-4c24-bafa-6954fd1714a7/original=true/5476477.jpeg",
+          "nsfwLevel": 1,
+          "width": 1024,
+          "height": 1024,
+          "hash": "U8Kcw$%fUaxs%3of-6i{ozNHM{S5xuwcOXbb",
+          "type": "image",
+          "minor": false,
+          "poi": false,
+          "hasMeta": true,
+          "hasPositivePrompt": true,
+          "onSite": false,
+          "remixOfId": null
+        },
+        {
+          "url": "https://image.civitai.com/xG1nkqKTMzGDvpLrqFT7WA/ff4454f0-993f-46be-80b1-fc808e166350/original=true/5476647.jpeg",
+          "nsfwLevel": 1,
+          "width": 896,
+          "height": 1152,
+          "hash": "U5HKbDnF0J%9Nxs97EVux}THDe4=}@9tOU=f",
+          "type": "image",
+          "minor": false,
+          "poi": false,
+          "hasMeta": true,
+          "hasPositivePrompt": true,
+          "onSite": false,
+          "remixOfId": null
+        },
+        {
+          "url": "https://image.civitai.com/xG1nkqKTMzGDvpLrqFT7WA/4301a4ee-adf3-41be-8e45-8e7155a73082/original=true/5476479.jpeg",
+          "nsfwLevel": 1,
+          "width": 1024,
+          "height": 1024,
+          "hash": "U7IXNvD*LN?G#jNGrDo}.mtltRt7N4of%eW?",
+          "type": "image",
+          "minor": false,
+          "poi": false,
+          "hasMeta": true,
+          "hasPositivePrompt": true,
+          "onSite": false,
+          "remixOfId": null
+        },
+        {
+          "url": "https://image.civitai.com/xG1nkqKTMzGDvpLrqFT7WA/e5a040b5-0a43-40f6-ace1-ecd5e89e98a5/original=true/5476955.jpeg",
+          "nsfwLevel": 4,
+          "width": 896,
+          "height": 1152,
+          "hash": "U8HB_301y?Z}D=$%R5DQ0w%|I9tkDu;eJoo~",
+          "type": "image",
+          "minor": false,
+          "poi": false,
+          "hasMeta": true,
+          "hasPositivePrompt": true,
+          "onSite": false,
+          "remixOfId": null
+        }
+      ],
+      "downloadUrl": "https://civitai.com/api/download/models/298112"
+    },
+    {
+      "id": 297064,
+      "index": 3,
+      "name": "V6-1.5",
+      "baseModel": "SD 1.5",
+      "baseModelType": "Standard",
+      "createdAt": "2024-01-13T08:34:37.572Z",
+      "publishedAt": "2024-01-13T09:04:08.075Z",
+      "status": "Published",
+      "availability": "Public",
+      "nsfwLevel": 1,
+      "description": "\u003Cp\u003EA SD1.5 based 768px version of V6 model, trained on the same dataset as XL version.\u003C/p\u003E\u003Cp\u003E\u003Cstrong\u003EYOU SHOULD TRY XL MODEL FIRST, IT IS ALSO POSSIBLE THAT v5.5 WOULD WORK BETTER FOR YOU.\u003C/strong\u003E\u003C/p\u003E\u003Cp\u003EThis version is a byproduct of experiments in training and XL evaluation, hence it is not the primary V6 model. While trained in very similar manner it should not be used for 1.5 vs XL comparisons, nor will it produce similar images for same seeds and prompts.\u003C/p\u003E\u003Cp\u003EUse at you own risk, it may produce poor results or overburned ones.\u003C/p\u003E\u003Cp\u003EMost XL notes apply to this model but it reacts well both to short and long form of score tags, i.e. \u003Ccode\u003Escore_9\u003C/code\u003E alone works good in this model.\u003C/p\u003E",
+      "vaeId": 121315,
+      "covered": false,
+      "stats": {
+        "downloadCount": 33295,
+        "thumbsUpCount": 538,
+        "thumbsDownCount": 5
+      },
+      "files": [
+        {
+          "id": 234029,
+          "sizeKB": 2082642.02246094,
+          "name": "ponyDiffusionV6XL_v615.safetensors",
+          "type": "Model",
+          "pickleScanResult": "Success",
+          "pickleScanMessage": "No Pickle imports",
+          "virusScanResult": "Success",
+          "virusScanMessage": null,
+          "scannedAt": "2025-10-07T19:44:10.229Z",
+          "metadata": {
+            "format": "SafeTensor",
+            "size": "pruned",
+            "fp": "fp16"
+          },
+          "hashes": {
+            "AutoV1": "B832426C",
+            "AutoV2": "2130162F1B",
+            "SHA256": "2130162F1B5660401FDA01FF07C22249F2673BC22C3E43C36CFC5583B5A802AE",
+            "CRC32": "B4E127A6",
+            "BLAKE3": "0501A74F91EAA4D67AF7B25F8C8AF2870CF0A28B99438D9F4B4818BA43C3D3EE",
+            "AutoV3": "F1219017A507"
+          },
+          "downloadUrl": "https://civitai.com/api/download/models/297064",
+          "primary": true
+        },
+        {
+          "id": 87194,
+          "sizeKB": 395173.782226563,
+          "name": "kl-f8-anime.ckpt",
+          "type": "VAE",
+          "pickleScanResult": "Success",
+          "pickleScanMessage": "No Pickle imports",
+          "virusScanResult": "Success",
+          "virusScanMessage": null,
+          "scannedAt": "2023-04-10T22:52:08.458Z",
+          "metadata": {
+            "format": "Other"
+          },
+          "hashes": {
+            "AutoV1": "975B2546",
+            "AutoV2": "4D3BE146D6",
+            "SHA256": "4D3BE146D621226AB3871422000C9073AB1D7991218D3B1FDD6B15F3D90EADE3",
+            "CRC32": "78ABB8A5",
+            "BLAKE3": "58C5003E9151020DCC66587EF0A69F8806812CB3E270D6F7E57FCF9BD9E73CCB"
+          },
+          "downloadUrl": "https://civitai.com/api/download/models/297064?type=VAE&format=Other"
+        }
+      ],
+      "images": [
+        {
+          "url": "https://image.civitai.com/xG1nkqKTMzGDvpLrqFT7WA/ac7a4b11-d476-4c39-b57a-8a0867dbebce/original=true/5442448.jpeg",
+          "nsfwLevel": 1,
+          "width": 768,
+          "height": 768,
+          "hash": "UsKduLt8?wxayCSKrsn+tSkCsBf8xvnjs:kB",
+          "type": "image",
+          "minor": false,
+          "poi": false,
+          "hasMeta": true,
+          "hasPositivePrompt": true,
+          "onSite": false,
+          "remixOfId": null
+        }
+      ],
+      "downloadUrl": "https://civitai.com/api/download/models/297064"
+    }
+  ]
+}

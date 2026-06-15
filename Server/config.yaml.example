@@ -23,6 +23,7 @@ civitai:
   timeout: 30s
   proxy_url: ""
   api_key: ""
+  cache_ttl: 1h
 
 upload:
   max_size: 10485760

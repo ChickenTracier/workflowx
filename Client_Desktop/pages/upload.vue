@@ -51,7 +51,7 @@
             <!-- Search results -->
             <div v-if="m.searchResults && m.searchResults.length > 0" class="mt-2 space-y-1 max-h-40 overflow-y-auto">
               <div
-                v-for="result in m.searchResults.slice(0, 5)"
+                v-for="result in m.searchResults"
                 :key="result.id"
                 @click="selectModel(i, result)"
                 class="flex items-center gap-2 p-2 rounded cursor-pointer hover:bg-gray-800 transition-colors text-xs"
@@ -60,7 +60,7 @@
                 <img v-if="result.modelVersions?.[0]?.images?.[0]?.url" :src="result.modelVersions[0].images[0].url" class="w-8 h-8 rounded object-cover flex-shrink-0" />
                 <div class="min-w-0 flex-1">
                   <p class="text-white truncate">{{ result.name }}</p>
-                  <p class="text-gray-500">{{ result.type }} · {{ result.modelVersions?.[0]?.files?.[0] ? formatSize(result.modelVersions[0].files[0].sizeKB) : '?' }}</p>
+                  <p class="text-gray-500">{{ result.type }} · {{ formatSize(result.modelVersions?.[0]?.files?.[0]?.sizeKB) }} · ↓{{ formatNum(result.stats?.downloadCount || 0) }}</p>
                 </div>
                 <span v-if="m.selectedModel?.id === result.id" class="text-green-400">✓</span>
               </div>
@@ -179,12 +179,19 @@ function parseJsonModels(json: string): DetectedModel[] {
     const models: DetectedModel[] = []
     const typeMap: Record<string, string> = {
       CheckpointLoaderSimple: 'Checkpoint', CheckpointLoader: 'Checkpoint',
-      LoraLoader: 'LoRA', LoraLoaderModelOnly: 'LoRA',
-      VAELoader: 'VAE', ControlNetLoader: 'ControlNet',
-      UpscaleModelLoader: 'Upscaler', CLIPLoader: 'TextualInversion',
-      CLIPVisionLoader: 'CLIP', StyleModelLoader: 'Style',
-      unCLIPCheckpointLoader: 'Checkpoint', GLIGENLoader: 'GLIGEN',
-      HypernetworkLoader: 'Hypernetwork', DiffControlNetLoader: 'ControlNet',
+      unCLIPCheckpointLoader: 'Checkpoint', 'Load Checkpoint': 'Checkpoint',
+      LoraLoader: 'LoRA', LoraLoaderModelOnly: 'LoRA', LoRALoader: 'LoRA',
+      VAELoader: 'VAE', 'VAE Loader': 'VAE',
+      ControlNetLoader: 'ControlNet', DiffControlNetLoader: 'ControlNet',
+      ControlNetLoaderAdvanced: 'ControlNet', ControlNetApply: 'ControlNet',
+      ControlNetApplyAdvanced: 'ControlNet',
+      UpscaleModelLoader: 'Upscaler',
+      CLIPLoader: 'TextualInversion', CLIPVisionLoader: 'CLIP', DualCLIPLoader: 'CLIP',
+      IPAdapterModelLoader: 'IPAdapter', IPAdapterUnifiedLoader: 'IPAdapter',
+      UNETLoader: 'UNET', 'UNET Loader': 'UNET',
+      StyleModelLoader: 'Style', GLIGENLoader: 'GLIGEN',
+      HypernetworkLoader: 'Hypernetwork',
+      PhotoMakerLoader: 'PhotoMaker', InstantIDModelLoader: 'InstantID',
     }
     const guiKeyMap: Record<string, string> = {
       CheckpointLoaderSimple: 'ckpt_name', VAELoader: 'vae_name',
@@ -270,7 +277,7 @@ async function searchModel(idx: number) {
   if (!m) return
   m.searching = true
   try {
-    const res = await api.searchModels({ query: m.searchQuery, limit: '5', type: m.modelType })
+    const res = await api.searchModels({ query: m.searchQuery, limit: '20', type: m.modelType })
     if (res.code === 0) m.searchResults = res.data.items || []
   } catch { m.searchResults = [] }
   finally { m.searching = false }
@@ -286,6 +293,12 @@ function formatSize(kb: number) {
   if (kb >= 1048576) return (kb / 1048576).toFixed(1) + ' GB'
   if (kb >= 1024) return (kb / 1024).toFixed(1) + ' MB'
   return kb.toFixed(0) + ' KB'
+}
+
+function formatNum(n: number) {
+  if (n >= 1000000) return (n / 1000000).toFixed(1) + 'M'
+  if (n >= 1000) return (n / 1000).toFixed(1) + 'K'
+  return String(n)
 }
 
 async function handleSubmit() {
@@ -310,6 +323,17 @@ async function handleSubmit() {
       category: category.value,
       tags: tags.value,
       is_public: isPublic.value,
+      model_refs: detectedModels.value
+        .filter(m => m.selectedModel)
+        .map(m => ({
+          model_name: m.modelName,
+          model_type: m.modelType,
+          node_id: m.nodeID,
+          civitai_model_id: m.selectedModel.id,
+          civitai_version_id: m.selectedModel.modelVersions?.[0]?.id || 0,
+          download_url: `https://civitai.com/models/${m.selectedModel.id}`,
+          preview_url: m.selectedModel.modelVersions?.[0]?.images?.[0]?.url || '',
+        })),
     })
 
     if (res.code === 0) {

@@ -46,7 +46,7 @@ func (h *WorkflowHandler) Create(c *gin.Context) {
 
 	userID := middleware.GetUserID(c)
 	w, err := h.workflowService.Create(userID, req.Title, req.Description, req.WorkflowJSON,
-		req.CoverURL, req.Category, req.Tags, req.IsPublic)
+		req.CoverURL, req.Category, req.Tags, req.IsPublic, req.ModelRefs)
 	if err != nil {
 		app.Error(c, http.StatusInternalServerError, errcode.ErrorInternal)
 		return

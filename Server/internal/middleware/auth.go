@@ -1,6 +1,7 @@
 package middleware
 
 import (
+	"errors"
 	"net/http"
 	"strings"
 
@@ -10,6 +11,7 @@ import (
 	"wf-server/internal/service"
 
 	"github.com/gin-gonic/gin"
+	"github.com/golang-jwt/jwt/v5"
 )
 
 func Auth(authService *service.AuthService) gin.HandlerFunc {
@@ -28,7 +30,11 @@ func Auth(authService *service.AuthService) gin.HandlerFunc {
 
 		claims, err := authService.ParseToken(token)
 		if err != nil {
-			app.Error(c, http.StatusUnauthorized, errcode.ErrorTokenExpired)
+			code := errcode.ErrorTokenInvalid
+			if errors.Is(err, jwt.ErrTokenExpired) {
+				code = errcode.ErrorTokenExpired
+			}
+			app.Error(c, http.StatusUnauthorized, code)
 			c.Abort()
 			return
 		}

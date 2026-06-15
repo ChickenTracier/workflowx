@@ -25,6 +25,23 @@ export function useAPI() {
     return res
   }
 
+  async function del(path: string) {
+    const res = await $fetch<ApiResponse>(base + path, {
+      method: 'DELETE',
+      headers: authHeaders(),
+    })
+    return res
+  }
+
+  async function patch(path: string, body: any) {
+    const res = await $fetch<ApiResponse>(base + path, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', ...authHeaders() },
+      body,
+    })
+    return res
+  }
+
   // Auth
   function register(username: string, email: string, password: string) {
     return post('/auth/register', { username, email, password })
@@ -41,6 +58,9 @@ export function useAPI() {
   function resendCode(email: string, type: string) {
     return post('/auth/resend-code', { email, type })
   }
+  function updateSettings(privateFavorites?: boolean) {
+    return patch('/auth/settings', { private_favorites: privateFavorites })
+  }
 
   function upload(path: string, form: FormData) {
     return $fetch<ApiResponse>(base + path, {
@@ -50,23 +70,23 @@ export function useAPI() {
     })
   }
 
-  // Models (Civitai)
-  function searchModels(params: Record<string, string>) {
-    return get('/models/search', params)
-  }
-  function getModel(id: number) {
-    return get(`/models/${id}`)
-  }
-  function getModelVersion(id: number) {
-    return get(`/models/versions/${id}`)
-  }
-  function getDownloadURL(id: number, type = 'json') {
-    const token = tokenCookie.value
-    return $fetch<ApiResponse>(`${base}/models/download/${id}`, {
-      headers: { Authorization: `Bearer ${token}` },
-      params: { type },
-    })
-  }
+	// Models (Civitai)
+	function searchModels(params: Record<string, string>) {
+		return get('/models/search', params)
+	}
+	function getModel(id: number) {
+		return get(`/models/${id}`)
+	}
+	function getModelVersion(id: number) {
+		return get(`/models/versions/${id}`)
+	}
+	function downloadByURL(fileDownloadUrl: string) {
+		const token = tokenCookie.value
+		return $fetch<ApiResponse>(`${base}/models/download-url`, {
+			headers: { Authorization: `Bearer ${token}` },
+			params: { url: fileDownloadUrl },
+		})
+	}
 
   // Workflows
   function listWorkflows(params?: Record<string, string>) {
@@ -95,28 +115,44 @@ export function useAPI() {
     return post(`/workflows/${id}/like`)
   }
   function unlikeWorkflow(id: number) {
-    return $fetch<ApiResponse>(`${base}/workflows/${id}/like`, {
-      method: 'DELETE',
-      headers: authHeaders(),
-    })
+    return del(`/workflows/${id}/like`)
   }
   function starWorkflow(id: number) {
     return post(`/workflows/${id}/star`)
   }
   function unstarWorkflow(id: number) {
-    return $fetch<ApiResponse>(`${base}/workflows/${id}/star`, {
-      method: 'DELETE',
-      headers: authHeaders(),
-    })
+    return del(`/workflows/${id}/star`)
   }
 
-  return {
-    register, login, me, verifyEmail, resendCode,
-    searchModels, getModel, getModelVersion, getDownloadURL,
-    listWorkflows, getWorkflow, createWorkflow, updateWorkflow, deleteWorkflow,
-    likeWorkflow, unlikeWorkflow, starWorkflow, unstarWorkflow,
-    upload,
+  function getComments(workflowId: number, page = 1, pageSize = 20) {
+    return get(`/workflows/${workflowId}/comments`, { page: String(page), page_size: String(pageSize) })
   }
+  function createComment(workflowId: number, content: string, parentId?: number) {
+    return post(`/workflows/${workflowId}/comments`, { content, parent_id: parentId || null })
+  }
+  function deleteComment(workflowId: number, commentId: number) {
+    return del(`/workflows/${workflowId}/comments/${commentId}`)
+  }
+
+  function starModel(civitaiModelId: number) {
+    return post(`/models/${civitaiModelId}/star`)
+  }
+  function unstarModel(civitaiModelId: number) {
+    return del(`/models/${civitaiModelId}/star`)
+  }
+  function isModelStarred(civitaiModelId: number) {
+    return get(`/models/${civitaiModelId}/starred`)
+  }
+
+	return {
+		register, login, me, verifyEmail, resendCode, updateSettings,
+		searchModels, getModel, getModelVersion, downloadByURL,
+		listWorkflows, getWorkflow, createWorkflow, updateWorkflow, deleteWorkflow,
+		likeWorkflow, unlikeWorkflow, starWorkflow, unstarWorkflow,
+		getComments, createComment, deleteComment,
+		starModel, unstarModel, isModelStarred,
+		upload,
+	}
 }
 
 export interface ApiResponse {

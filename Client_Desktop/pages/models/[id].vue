@@ -59,6 +59,15 @@
               </span>
             </div>
             <h1 class="text-2xl font-bold text-white">{{ model.name }}</h1>
+            <button
+              v-if="token"
+              @click="toggleModelStar"
+              :disabled="starLoading"
+              class="mt-2 px-3 py-1.5 text-xs rounded-lg border transition-colors"
+              :class="isStarred ? 'bg-amber-600/20 text-amber-400 border-amber-600/30' : 'bg-gray-800 text-gray-400 hover:text-white border-gray-700'"
+            >
+              {{ isStarred ? '★ Starred' : '☆ Star' }}
+            </button>
           </div>
 
           <div>
@@ -75,13 +84,14 @@
                     {{ formatSize(f.sizeKB) }}  ·  {{ f.type || 'Unknown' }}
                   </p>
                 </div>
-                <a
+                <button
                   v-if="token"
-                  :href="getFileDownloadUrl(f)"
-                  class="flex-shrink-0 ml-3 px-3 py-1.5 text-xs rounded-lg bg-purple-600 text-white hover:bg-purple-500 transition-colors"
+                  :disabled="downloading === f.id"
+                  @click="downloadFile(f)"
+                  class="flex-shrink-0 ml-3 px-3 py-1.5 text-xs rounded-lg bg-purple-600 text-white hover:bg-purple-500 transition-colors disabled:opacity-50"
                 >
-                  Download
-                </a>
+                  {{ downloading === f.id ? '...' : 'Download' }}
+                </button>
                 <NuxtLink
                   v-else
                   :to="`/login?redirect=/models/${model?.id}`"
@@ -109,6 +119,9 @@ const currentImage = ref<any>(null)
 const descEl = ref<HTMLElement | null>(null)
 const loading = ref(true)
 const error = ref('')
+const downloading = ref(0)
+const isStarred = ref(false)
+const starLoading = ref(false)
 
 const images = computed(() => {
   return model.value?.modelVersions?.[0]?.images || model.value?.images || []
@@ -122,16 +135,19 @@ const baseModel = computed(() => {
   return model.value?.modelVersions?.[0]?.baseModel || ''
 })
 
-const downloadUrl = computed(() => {
-  const versionId = model.value?.modelVersions?.[0]?.id
-  if (!versionId || !token.value) return null
-  return `${useRuntimeConfig().public.apiBase}/models/download/${versionId}?access_token=${token.value}&type=redirect`
-})
-
-function getFileDownloadUrl(_file: any) {
-  const versionId = model.value?.modelVersions?.[0]?.id
-  if (!versionId || !token.value) return '#'
-  return `${useRuntimeConfig().public.apiBase}/models/download/${versionId}?access_token=${token.value}&type=redirect`
+async function downloadFile(file: any) {
+  if (!file.downloadUrl) return
+  downloading.value = file.id
+  try {
+    const res = await api.downloadByURL(file.downloadUrl)
+    if (res.code === 0 && res.data?.url) {
+      window.open(res.data.url, '_blank')
+    }
+  } catch (e: any) {
+    error.value = e.message || 'Download failed'
+  } finally {
+    downloading.value = 0
+  }
 }
 
 function formatSize(kb: number) {
@@ -153,6 +169,31 @@ function processColorCodes() {
   })
 }
 
+async function toggleModelStar() {
+  if (!model.value) return
+  starLoading.value = true
+  try {
+    if (isStarred.value) {
+      await api.unstarModel(model.value.id)
+      isStarred.value = false
+    } else {
+      await api.starModel(model.value.id)
+      isStarred.value = true
+    }
+  } catch { /* ignore */ }
+  finally { starLoading.value = false }
+}
+
+async function fetchModelStar() {
+  if (!token.value || !model.value) return
+  try {
+    const res = await api.isModelStarred(model.value.id)
+    if (res.code === 0) {
+      isStarred.value = res.data?.starred || false
+    }
+  } catch { /* ignore */ }
+}
+
 onMounted(async () => {
   try {
     const id = Number(route.params.id)
@@ -172,6 +213,7 @@ onMounted(async () => {
     if (model.value.description) {
       nextTick(() => processColorCodes())
     }
+    await fetchModelStar()
   }
 })
 </script>

@@ -1,23 +1,29 @@
 package handler
 
 import (
+	"errors"
 	"net/http"
 	"strconv"
 
+	"wf-server/internal/middleware"
+	"wf-server/internal/model"
+	"wf-server/internal/repository"
 	"wf-server/internal/service"
 	"wf-server/pkg/app"
 	"wf-server/pkg/errcode"
 
 	"github.com/gin-gonic/gin"
+	"github.com/golang-jwt/jwt/v5"
 )
 
 type CivitaiHandler struct {
-	civitaiService *service.CivitaiService
-	authService    *service.AuthService
+	civitaiService  *service.CivitaiService
+	authService     *service.AuthService
+	favoriteRepo    *repository.CivitaiFavoriteRepo
 }
 
-func NewCivitaiHandler(civitaiService *service.CivitaiService, authService *service.AuthService) *CivitaiHandler {
-	return &CivitaiHandler{civitaiService: civitaiService, authService: authService}
+func NewCivitaiHandler(civitaiService *service.CivitaiService, authService *service.AuthService, favoriteRepo *repository.CivitaiFavoriteRepo) *CivitaiHandler {
+	return &CivitaiHandler{civitaiService: civitaiService, authService: authService, favoriteRepo: favoriteRepo}
 }
 
 // SearchModels godoc
@@ -121,7 +127,33 @@ func (h *CivitaiHandler) DownloadModel(c *gin.Context) {
 		return
 	}
 
-	downloadURL, err := h.civitaiService.GetDownloadURL(id)
+	downloadURL, err := h.civitaiService.GetDownloadURL(id, queryInt(c, "fileId", 0))
+	if err != nil {
+		app.Error(c, http.StatusInternalServerError, errcode.ErrorInternal, err.Error())
+		return
+	}
+
+	respType := c.DefaultQuery("type", "json")
+	if respType == "redirect" {
+		c.Redirect(http.StatusFound, downloadURL)
+		return
+	}
+
+	app.Success(c, service.DownloadURLResponse{URL: downloadURL})
+}
+
+func (h *CivitaiHandler) DownloadByURL(c *gin.Context) {
+	if !h.checkAuth(c) {
+		return
+	}
+
+	rawURL := c.Query("url")
+	if rawURL == "" {
+		app.Error(c, http.StatusBadRequest, errcode.ErrorParamInvalid, "missing url parameter")
+		return
+	}
+
+	downloadURL, err := h.civitaiService.ResolveDownloadURL(rawURL)
 	if err != nil {
 		app.Error(c, http.StatusInternalServerError, errcode.ErrorInternal, err.Error())
 		return
@@ -145,7 +177,11 @@ func (h *CivitaiHandler) checkAuth(c *gin.Context) bool {
 
 	claims, err := h.authService.ParseToken(token)
 	if err != nil {
-		app.Error(c, http.StatusUnauthorized, errcode.ErrorTokenExpired)
+		code := errcode.ErrorTokenInvalid
+		if errors.Is(err, jwt.ErrTokenExpired) {
+			code = errcode.ErrorTokenExpired
+		}
+		app.Error(c, http.StatusUnauthorized, code)
 		return false
 	}
 
@@ -180,4 +216,87 @@ func queryInt(c *gin.Context, key string, def int) int {
 		return def
 	}
 	return n
+}
+
+// StarModel godoc
+// @Summary      Star a Civitai model
+// @Tags         models
+// @Security     BearerAuth
+// @Param        id path int true "Civitai model ID"
+// @Success      200  {object} app.Response
+// @Router       /models/{id}/star [post]
+func (h *CivitaiHandler) StarModel(c *gin.Context) {
+	if !h.checkAuth(c) {
+		return
+	}
+
+	id, err := parseID(c)
+	if err != nil {
+		app.Error(c, http.StatusBadRequest, errcode.ErrorParamInvalid)
+		return
+	}
+
+	userID := middleware.GetUserID(c)
+	fav := &model.CivitaiFavorite{
+		UserID:         userID,
+		CivitaiModelID: id,
+	}
+	if err := h.favoriteRepo.Create(fav); err != nil {
+		app.Error(c, http.StatusInternalServerError, errcode.ErrorInternal)
+		return
+	}
+	app.Success(c, nil)
+}
+
+// UnstarModel godoc
+// @Summary      Unstar a Civitai model
+// @Tags         models
+// @Security     BearerAuth
+// @Param        id path int true "Civitai model ID"
+// @Success      200  {object} app.Response
+// @Router       /models/{id}/star [delete]
+func (h *CivitaiHandler) UnstarModel(c *gin.Context) {
+	if !h.checkAuth(c) {
+		return
+	}
+
+	id, err := parseID(c)
+	if err != nil {
+		app.Error(c, http.StatusBadRequest, errcode.ErrorParamInvalid)
+		return
+	}
+
+	userID := middleware.GetUserID(c)
+	if err := h.favoriteRepo.Delete(userID, id); err != nil {
+		app.Error(c, http.StatusInternalServerError, errcode.ErrorInternal)
+		return
+	}
+	app.Success(c, nil)
+}
+
+// IsModelStarred godoc
+// @Summary      Check if model is starred
+// @Tags         models
+// @Security     BearerAuth
+// @Param        id path int true "Civitai model ID"
+// @Success      200  {object} app.Response
+// @Router       /models/{id}/starred [get]
+func (h *CivitaiHandler) IsModelStarred(c *gin.Context) {
+	if !h.checkAuth(c) {
+		return
+	}
+
+	id, err := parseID(c)
+	if err != nil {
+		app.Error(c, http.StatusBadRequest, errcode.ErrorParamInvalid)
+		return
+	}
+
+	userID := middleware.GetUserID(c)
+	starred, err := h.favoriteRepo.Exists(userID, id)
+	if err != nil {
+		app.Error(c, http.StatusInternalServerError, errcode.ErrorInternal)
+		return
+	}
+	app.Success(c, gin.H{"starred": starred})
 }

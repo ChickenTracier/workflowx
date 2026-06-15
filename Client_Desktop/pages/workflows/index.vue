@@ -51,7 +51,9 @@ async function fetchData() {
   error.value = ''
   items.value = []
   try {
-    const res = await api.listWorkflows({ page: String(page.value), page_size: '20', search: search.value || undefined })
+    const params: Record<string, string> = { page: String(page.value), page_size: '20' }
+    if (search.value) params.search = search.value
+    const res = await api.listWorkflows(params)
     if (res.code === 0) {
       items.value = res.data.list || []
       totalPages.value = res.data.total_pages || 1

@@ -56,6 +56,7 @@ type CivitaiConfig struct {
 	Timeout  time.Duration `mapstructure:"timeout"`
 	ProxyURL string        `mapstructure:"proxy_url"`
 	APIKey   string        `mapstructure:"api_key"`
+	CacheTTL time.Duration `mapstructure:"cache_ttl"`
 }
 
 type UploadConfig struct {

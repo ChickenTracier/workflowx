@@ -35,13 +35,46 @@
         >
           Upload
         </NuxtLink>
-        <span class="text-sm text-gray-400 hidden md:inline">{{ user.username }}</span>
-        <button
-          @click="logout"
-          class="text-sm px-3 py-1.5 rounded-lg border border-gray-700 text-gray-300 hover:border-gray-500 hover:text-white transition-colors"
-        >
-          Logout
-        </button>
+        <div ref="dropdownRef" class="relative">
+          <button
+            @click="showDropdown = !showDropdown"
+            class="w-8 h-8 rounded-full overflow-hidden border-2 border-transparent hover:border-purple-500 transition-colors focus:outline-none"
+          >
+            <img
+              v-if="user.avatar_url"
+              :src="user.avatar_url"
+              class="w-full h-full object-cover"
+              :alt="user.username"
+            />
+            <div
+              v-else
+              class="w-full h-full bg-purple-600 flex items-center justify-center text-white font-bold text-sm"
+            >
+              {{ user.username?.charAt(0).toUpperCase() }}
+            </div>
+          </button>
+          <div
+            v-if="showDropdown"
+            class="absolute right-0 mt-2 w-48 bg-gray-900 border border-gray-700 rounded-lg shadow-xl z-50 overflow-hidden"
+          >
+            <div class="px-4 py-2 border-b border-gray-800 text-sm text-gray-300 truncate">
+              {{ user.username }}
+            </div>
+            <NuxtLink
+              to="/settings"
+              @click="showDropdown = false"
+              class="block px-4 py-2 text-sm text-gray-300 hover:bg-gray-800 transition-colors"
+            >
+              Settings
+            </NuxtLink>
+            <button
+              @click="logout"
+              class="w-full text-left px-4 py-2 text-sm text-gray-300 hover:bg-gray-800 transition-colors"
+            >
+              Logout
+            </button>
+          </div>
+        </div>
       </template>
       <template v-else>
         <NuxtLink
@@ -66,6 +99,8 @@ const route = useRoute()
 const token = useCookie('token')
 const user = ref<any>(null)
 const searchText = ref('')
+const showDropdown = ref(false)
+const dropdownRef = ref<HTMLElement | null>(null)
 
 async function fetchUser() {
   if (!token.value) { user.value = null; return }
@@ -83,6 +118,15 @@ function doSearch() {
   const target = route.path.startsWith('/workflows') ? '/workflows' : '/models'
   navigateTo(`${target}?search=${encodeURIComponent(q)}`)
 }
+
+function onDocClick(e: MouseEvent) {
+  if (dropdownRef.value && !dropdownRef.value.contains(e.target as Node)) {
+    showDropdown.value = false
+  }
+}
+
+onMounted(() => document.addEventListener('click', onDocClick))
+onUnmounted(() => document.removeEventListener('click', onDocClick))
 
 watch(token, () => fetchUser(), { immediate: true })
 

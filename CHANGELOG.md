@@ -1,98 +1,143 @@
 # Changelog
 
-## v0.1.0 — Initial Server + Client
+## v0.3.0 — Social Features, User Settings, UI Polish
 
-### Server (Go / Gin / GORM / MySQL)
+### Server
 
-#### Core
-- Project skeleton: Gin HTTP server, Viper config, GORM + MySQL, JWT auth, Swagger docs
-- Unified response pattern (`app.Response` / `app.PageData`)
-- CORS middleware, JWT auth middleware (supports `Bearer <token>` and plain token)
+#### User Settings
+- `User` model: added `PrivateFavorites` field (`model/user.go`)
+- `PATCH /auth/settings` — update user settings (private_favorites)
+- `UserResponse` now includes `private_favorites` field
 
-#### Auth
-- `POST /auth/register` — Register (auto-generates 6-char alphanumeric verification code, sends via SMTP)
-- `POST /auth/login` — Login with JWT access + refresh tokens
-- `GET /auth/me` — Current user info
-- `POST /auth/verify-email` — Verify email with code + email
-- `POST /auth/verify-code` — Verify by code only (email looked up from DB)
-- `POST /auth/resend-code` — Resend verification code
+#### Civitai Model Favorites
+- `CivitaiFavorite` model: `civitai_favorites` table (user_id + civitai_model_id unique index)
+- `POST /models/:id/star` — star a Civitai model
+- `DELETE /models/:id/star` — unstar a Civitai model
+- `GET /models/:id/starred` — check if model is starred
 
-#### SMTP
-- SMTP config (host, port, username, password, from, site_url)
-- Auto-detection: port 465 → SSL direct, others → STARTTLS
-- HTML email template for verification codes
-- Email send failure logged, doesn't block registration
-- `verification_codes` table (6-digit code, 10min expiry, one-time use)
+#### Fixes
+- JWT: single `time.Now()` for IssuedAt/ExpiresAt prevents clock divergence
+- JWT: 30s leeway tolerance on `ParseToken`
+- JWT errors: `ErrorTokenExpired (40101)` vs `ErrorTokenInvalid (40102)` properly differentiated
+- `CivitaiModelFile` struct: added missing `DownloadURL` field (fixes all files sharing one download link)
 
-#### Workflows
-- Full CRUD: `GET/POST /workflows`, `GET/PUT/DELETE /workflows/:id`
-- Auto-parses ComfyUI workflow JSON on create/update (extracts model nodes)
-- Supports both GUI format (`Inputs["ckpt_name"]`) and API format (`widgets_values[0]`)
-- Recognizes: Checkpoint, LoRA, VAE, ControlNet, Upscaler, CLIP, Style, Hypernetwork, etc.
-- Model refs stored in `model_refs` table with Civitai search links
+### Client
 
-#### Civitai Integration
-- `GET /models/search` — Proxy search with page-based (browse) and cursor-based (query) pagination
-- `GET /models/:id` — Model detail
-- `GET /models/versions/:id` — Version detail
-- `GET /models/download/:versionId` — Download URL proxy (302 redirect or JSON)
-- Configurable proxy URL and API key (Bearer auth)
+#### Workflow Detail Page (`pages/workflows/[id].vue`)
+- Like/unlike toggle button (clickable, shows ❤/🤍 state)
+- Star/unstar toggle button (clickable, ★/☆)
+- Comments section: post new comment, list with pagination, delete own comments
+- Login redirect for unauthenticated like/star/comment actions
+- Model refs already link to `/models/:id` for each detected model
 
-#### Social
-- Like / Unlike workflows (`POST/DELETE /workflows/:id/like`)
-- Star / Unstar workflows (`POST/DELETE /workflows/:id/star`)
-- Comments CRUD (`GET/POST /workflows/:id/comments`, `DELETE /workflows/:id/comments/:cid`)
+#### NavBar (`components/NavBar.vue`)
+- Avatar icon replacing username text (image or initial fallback)
+- Dropdown menu: Settings link + Logout button
+- Click-outside to close dropdown
 
-#### Upload
-- `POST /upload` — File upload (jpg/jpeg/png/webp/json, max 10MB)
-- Static file serving via `/uploads`
+#### Settings Page (`pages/settings.vue`)
+- User profile display (avatar, username, email)
+- Private Favorites toggle (switch widget, calls PATCH /auth/settings)
 
-#### Config
-- `config.yaml`: server host/port/mode, MySQL DSN, JWT secret/TTL, Civitai proxy/api_key, SMTP, upload limits
+#### Model Detail Page (`pages/models/[id].vue`)
+- ★ Star button to favorite Civitai models
+- Calls POST/DELETE /models/:id/star, fetches current state via GET /models/:id/starred
 
-#### Database (MySQL)
-- `users` — email_verified, username, email, password_hash, role
-- `workflows` — title, description, workflow_json, cover_url, category, tags, is_public, counters
-- `model_refs` — civitai_model_id, version_id, model_name, model_type, node_id
-- `comments` — nested (parent_id), per-workflow
-- `likes`, `stars` — unique(user_id, workflow_id)
-- `verification_codes` — email, code, type, expires_at, used
-
-#### Build
-- `Makefile` — auto-detects OS/Arch, cross-compile targets (linux/darwin/windows)
-- Swagger UI at `/swagger/index.html`, host set dynamically from config
-- `API.md` documentation
+#### API Composable (`composables/useAPI.ts`)
+- Added `del()` and `patch()` utility methods
+- Added `updateSettings()`, `getComments()`, `createComment()`, `deleteComment()`
+- Added `starModel()`, `unstarModel()`, `isModelStarred()`
 
 ---
 
-### Client (Nuxt 4 / Vue 3 / Tailwind CSS)
+## v0.2.0 — Civitai Cache, Local Search, File Downloads
 
-#### Pages
-| Route | Description |
-|-------|-------------|
-| `/` | Redirects to `/models` |
-| `/models` | Civitai model browser (page-based or cursor-based Load More) |
-| `/models/:id` | Model detail — image gallery, HTML description, color codes, headings, code blocks, file list with download |
-| `/workflows` | Workflow browser (page-based) |
-| `/workflows/:id` | Workflow detail — JSON download, model refs with links, stats, author |
-| `/upload` | Upload workflow — JSON + cover image, auto-detected model list with Civitai search/select |
-| `/login` | Login with redirect support (`?redirect=`) |
-| `/register` | Register → spinner → redirect to `/verify?code=<base64 email>` |
-| `/verify` | Email verification (base64-decoded email, masked display, code input, auto-redirect to `/login`) |
+### Server
 
-#### Components
-- `NavBar` — Models/Workflows links, search bar, Upload/Login/Register buttons
-- `ModelCard` — Clickable card with image, name, type badge
+#### Civitai Cache + Local Index
+- SQLite cache DB (`civitai_cache.db`) using pure-Go `glebarez/sqlite` (no CGO, cross-compiles)
+- `civitai_cache` table — full JSON response cache with MD5 key, TTL, hit counter
+- `civitai_local_index` table — stripped model metadata (name, type, description 500 chars, image, download count)
+- Cache TTL configurable via `civitai.cache_ttl` (default 1h)
+- Browsing (no query) auto-indexes all returned models
+- **Local search fallback**: when Civitai `?query=` returns empty or errors, searches local index by name/description `LIKE`
+- Search results always merge remote + local, deduped by model_id, sorted by `downloadCount` DESC
+- Cache key uses sorted params → MD5 hash
 
-#### Features
-- Auth flow: Register → Verify → Login, with cookie-based token persistence
-- API composable (`useAPI.ts`) — unified fetch layer, auto Header auth
-- Model detail: HTML description rendering, hex color code badges, code blocks, table/heading styles
-- Workflow upload: client-side JSON parsing, model type detection, Civitai search for each model
-- Download buttons on model page redirect to login when unauthenticated
-- File size formatting (KB/MB/GB)
-- Vite `allowedHosts` configurable via `nuxt.config.ts`
+#### Download
+- `GET /models/download/:id?fileId=` — file-specific download
+- `GET /models/download-url?url=<file.downloadUrl>` — pass raw Civitai file download URL (handles `?type=VAE&format=SafeTensor`)
+- `ResolveDownloadURL()` — accepts full download URL, follows Civitai redirect to delivery worker
+- Each file's own `downloadUrl` from Civitai API used directly
 
-#### Build
-- `npm run dev` for development
-- `npm run build` for production (Nitro node-server preset)
+#### Parser
+- Workflow parser now supports 30 node types (Checkpoint, LoRA, VAE, ControlNet, CLIP, DualCLIP, UNET, IPAdapter, PhotoMaker, InstantID, etc.)
+- Both GUI format (`Inputs["ckpt_name"]`) and API format (`widgets_values[0]`)
+- Auto-strips `.safetensors` suffix from model names
+
+#### Fixes
+- MySQL DSN `loc=Asia/Shanghai` → URL-encoded
+- `config.yaml` path auto-detection with `-config` flag
+- Swagger `@Router` paths made relative to `@BasePath` (fixes double `/api/v1` prefix)
+- Swagger host set dynamically from config
+- Download returns proper JSON API response (not 302)
+- `ResendCode` handler returns 500 fix
+- SMTP TLS/STARTTLS auto-detection by port
+- `AuthMiddleware` accepts both `Bearer <token>` and bare token
+- `VerifyEmail` now actually marks `email_verified = true`
+- Download button errors include actual URL + response body
+- **JWT token validation**: added 30s leeway, single `time.Now()` for IssuedAt/ExpiresAt (prevents clock skew rejection)
+- **JWT error codes**: `ParseToken` failures now return distinct `40102 invalid token` vs `40101 token expired` (was all "token expired")
+- **CivitaiModelFile**: added missing `downloadUrl` field — fixes all files in a version sharing one download link
+
+---
+
+### Client
+
+#### Routing
+- `pages/models/` → `index.vue` + `[id].vue` (fixed route conflict with `models.vue`)
+- `pages/workflows/` → `index.vue` + `[id].vue`
+
+#### NavBar
+- Left: WF / Models / Workflows links
+- Center: search input (routes to `/models?search=` or `/workflows?search=`)
+- Right: Upload (purple) / username / Logout / Login / Register
+
+#### Model Detail Page
+- Description moved below image gallery
+- Blue links, hex color code badges (`#FF0000` → colored block)
+- Code block `<pre>` / `<code>` styling, `h1-h3` headings, `strong/em/ul/ol/li`
+- `Download Latest Version` button removed
+- File list: each file has own Download button with `file.id` → `downloadUrl`
+- Unauthenticated → file Download button shows purple/gray `Download` → hover to `Login` → redirects with return URL
+
+#### Upload Page
+- Drag-drop / browse for JSON + cover image
+- Client-side JSON parsing → auto-detects models with type tags
+- Each detected model has search input → Civitai search results with type, size, download count
+- `Login to Download` → redirects to login with return URL
+
+#### ModelCard
+- No HTML rendering (plain text, strip tags, 300 char truncation)
+- Download count badge (`↓995K`)
+- Whole card clickable → detail link
+
+#### Auth
+- Register → spinner → redirect to `/verify?code=<base64 email>` (email in URL is base64-encoded)
+- `/verify` independent page: base64-decoded email, masked (`t***e@example.com`), manual code input
+- Direct `/verify` access shows email input field
+- Verify success → auto-redirect to `/login`
+- Login supports `?redirect=` for return-after-auth
+
+#### Fixes
+- `useCookie` / `useRuntimeConfig` moved into `useAPI()` for Nuxt composable context
+- File size display: correct KB/MB/GB thresholds and labels
+
+---
+
+### Database
+- Added `verification_codes` table
+- Added `email_verified` to `users` table
+- Added `civitai_cache` (SQLite, separate file)
+- Added `civitai_local_index` (SQLite)
+- Migration SQL updated (MySQL + verification_codes + email_verified)

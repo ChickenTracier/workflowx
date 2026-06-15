@@ -4,22 +4,25 @@
       <img
         v-if="imageUrl"
         :src="imageUrl"
-        :alt="item.name || 'Preview'"
+        :alt="item.title || item.name || 'Preview'"
         class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
       />
       <div v-else class="flex items-center justify-center h-full text-gray-600 text-4xl">
         🎨
       </div>
       <span class="absolute top-2 right-2 px-2 py-0.5 text-xs rounded-full bg-black/60 text-gray-300">
-        {{ item.type || 'Unknown' }}
+        {{ item.type || item.category || 'Unknown' }}
+      </span>
+      <span v-if="downloads > 0" class="absolute bottom-2 right-2 px-2 py-0.5 text-xs rounded-full bg-black/60 text-gray-300">
+        ↓{{ formatNum(downloads) }}
       </span>
     </div>
 
     <div class="p-4">
-      <h3 class="font-semibold text-white truncate mb-1" :title="item.name">
-        {{ item.name || 'Untitled' }}
+      <h3 class="font-semibold text-white truncate mb-1" :title="item.title || item.name">
+        {{ item.title || item.name || 'Untitled' }}
       </h3>
-      <p class="text-sm text-gray-400 line-clamp-2" v-html="item.description || 'No description'"></p>
+      <p class="text-sm text-gray-400 line-clamp-2">{{ description || 'No description' }}</p>
     </div>
   </NuxtLink>
 </template>
@@ -35,4 +38,18 @@ const imageUrl = computed(() => {
   if (images && images.length > 0) return images[0].url || images[0]
   return null
 })
+
+const downloads = computed(() => props.item.stats?.downloadCount || 0)
+
+const description = computed(() => {
+  const d = props.item.description
+  if (!d) return ''
+  return d.replace(/<[^>]*>/g, '').substring(0, 300)
+})
+
+function formatNum(n: number) {
+  if (n >= 1000000) return (n / 1000000).toFixed(1) + 'M'
+  if (n >= 1000) return (n / 1000).toFixed(1) + 'K'
+  return String(n)
+}
 </script>

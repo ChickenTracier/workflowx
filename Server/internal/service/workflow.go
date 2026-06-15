@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 
+	"wf-server/internal/dto"
 	"wf-server/internal/model"
 	"wf-server/internal/repository"
 
@@ -42,7 +43,7 @@ func NewWorkflowService(
 	}
 }
 
-func (s *WorkflowService) Create(userID uint, title, description, workflowJSON, coverURL, category, tags string, isPublic bool) (*model.Workflow, error) {
+func (s *WorkflowService) Create(userID uint, title, description, workflowJSON, coverURL, category, tags string, isPublic bool, modelRefs []dto.CreateModelRefRequest) (*model.Workflow, error) {
 	w := &model.Workflow{
 		UserID:       userID,
 		Title:        title,
@@ -57,7 +58,24 @@ func (s *WorkflowService) Create(userID uint, title, description, workflowJSON, 
 		return nil, err
 	}
 
-	if workflowJSON != "" {
+	if len(modelRefs) > 0 {
+		refs := make([]model.ModelRef, len(modelRefs))
+		for i, r := range modelRefs {
+			refs[i] = model.ModelRef{
+				WorkflowID:       w.ID,
+				ModelName:        r.ModelName,
+				ModelType:        r.ModelType,
+				NodeID:           r.NodeID,
+				CivitaiModelID:   r.CivitaiModelID,
+				CivitaiVersionID: r.CivitaiVersionID,
+				DownloadURL:      r.DownloadURL,
+				PreviewURL:       r.PreviewURL,
+			}
+		}
+		if err := s.modelRefRepo.BatchCreate(refs); err != nil {
+			return nil, err
+		}
+	} else if workflowJSON != "" {
 		refs := s.extractModelRefs(w.ID, workflowJSON)
 		if err := s.modelRefRepo.BatchCreate(refs); err != nil {
 			return nil, err

@@ -57,7 +57,7 @@
                 class="flex items-center gap-2 p-2 rounded cursor-pointer hover:bg-gray-800 transition-colors text-xs"
                 :class="m.selectedModel?.id === result.id ? 'bg-purple-600/20 border border-purple-600/30' : 'bg-gray-800/50'"
               >
-                <img v-if="result.modelVersions?.[0]?.images?.[0]?.url" :src="result.modelVersions[0].images[0].url" class="w-8 h-8 rounded object-cover flex-shrink-0" />
+                <img v-if="result.modelVersions?.[0]?.images?.[0]?.url" :src="imageProxy.proxyUrl(result.modelVersions[0].images[0].url)" loading="lazy" class="w-8 h-8 rounded object-cover flex-shrink-0" />
                 <div class="min-w-0 flex-1">
                   <p class="text-white truncate">{{ result.name }}</p>
                   <p class="text-gray-500">{{ result.type }} · {{ formatSize(result.modelVersions?.[0]?.files?.[0]?.sizeKB) }} · ↓{{ formatNum(result.stats?.downloadCount || 0) }}</p>
@@ -137,6 +137,7 @@
 
 <script setup lang="ts">
 const api = useAPI()
+const imageProxy = useImageProxy()
 const router = useRouter()
 
 const jsonFile = ref<File | null>(null)

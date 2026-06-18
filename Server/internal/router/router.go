@@ -56,11 +56,15 @@ func Setup(cfg *config.Config, db *gorm.DB, cacheDB *gorm.DB) *gin.Engine {
 
 	commentHandler := handler.NewCommentHandler(commentRepo, workflowRepo)
 
+	imageHandler := handler.NewImageHandler(cfg.Civitai.ImageCacheDir, cfg.Civitai.ProxyURL)
+
 	api := r.Group("/api/v1")
 	{
 		api.GET("/ping", func(c *gin.Context) {
 			c.JSON(200, gin.H{"message": "pong"})
 		})
+
+		api.GET("/images/civitai", imageHandler.ProxyCivitai)
 
 		auth := api.Group("/auth")
 		{

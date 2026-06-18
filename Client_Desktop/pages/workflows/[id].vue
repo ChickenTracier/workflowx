@@ -58,7 +58,7 @@
                 >
                   <img
                     v-if="ref.preview_url"
-                    :src="ref.preview_url"
+                    :src="imageProxy.proxyUrl(ref.preview_url)"
                     class="w-10 h-10 rounded-lg object-cover flex-shrink-0 bg-gray-700"
                   />
                   <div class="min-w-0">
@@ -218,6 +218,7 @@
 const route = useRoute()
 const config = useRuntimeConfig()
 const api = useAPI()
+const imageProxy = useImageProxy()
 const token = useCookie('token')
 
 const workflow = ref<any>(null)

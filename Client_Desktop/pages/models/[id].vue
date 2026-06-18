@@ -20,8 +20,9 @@
           <div class="aspect-video bg-gray-900 rounded-xl overflow-hidden border border-gray-800">
             <img
               v-if="currentImage"
-              :src="currentImage.url"
+              :src="imageProxy.proxyUrl(currentImage.url)"
               :alt="model.name"
+              loading="lazy"
               class="w-full h-full object-contain"
             />
             <div v-else class="flex items-center justify-center h-full text-gray-600 text-6xl">🎨</div>
@@ -35,7 +36,7 @@
               class="flex-shrink-0 w-20 h-14 rounded-lg overflow-hidden border-2 transition-colors"
               :class="currentImage?.url === img.url ? 'border-purple-500' : 'border-gray-800 hover:border-gray-600'"
             >
-              <img :src="img.url" class="w-full h-full object-cover" />
+              <img :src="imageProxy.proxyUrl(img.url)" loading="lazy" class="w-full h-full object-cover" />
             </button>
           </div>
 
@@ -113,6 +114,7 @@
 const route = useRoute()
 const api = useAPI()
 const token = useCookie('token')
+const imageProxy = useImageProxy()
 
 const model = ref<any>(null)
 const currentImage = ref<any>(null)

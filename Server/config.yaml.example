@@ -24,6 +24,7 @@ civitai:
   proxy_url: ""
   api_key: ""
   cache_ttl: 1h
+  image_cache_dir: ./civitai_images
 
 upload:
   max_size: 10485760

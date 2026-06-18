@@ -98,6 +98,7 @@ node .output/server/index.mjs
 | `jwt` | `access_ttl` | Access token lifetime (e.g. `24h`) |
 | `civitai` | `api_key` | Civitai API key (Bearer auth) |
 | `civitai` | `cache_ttl` | Search cache TTL (e.g. `1h`) |
+| `civitai` | `image_cache_dir` | Proxy image cache directory (default `./civitai_images`) |
 | `smtp` | `host:port:username:password:from` | Email verification |
 | `upload` | `max_size` / `dir` / `allowed_exts` | File upload limits |
 
@@ -129,6 +130,11 @@ node .output/server/index.mjs
 | POST | `/models/:id/star` | Yes | Star model |
 | DELETE | `/models/:id/star` | Yes | Unstar model |
 | GET | `/models/:id/starred` | Yes | Check if starred |
+
+### Images
+| Method | Path | Auth | Description |
+|--------|------|------|-------------|
+| GET | `/images/civitai?url=` | No | Proxy & cache Civitai images |
 
 ### Workflows
 | Method | Path | Auth | Description |

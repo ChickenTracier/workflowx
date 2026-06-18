@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.4.0 — Image Proxy & Cache
+
+### Server
+- `GET /api/v1/images/civitai?url=` — proxy Civitai images through server, auto-cache to disk
+- Config: `civitai.image_cache_dir` (default `./civitai_images`) — cached image storage
+- Cache key: MD5 of URL, preserves file extension, serves with `Cache-Control: max-age=86400`
+- Automatic directory creation on startup
+
+### Client
+- `composables/useImageProxy.ts` — `proxyUrl(url)` routes Civitai image URLs through server proxy
+- Applied to: `ModelCard.vue`, `models/[id].vue`, `workflows/[id].vue` (model refs), `upload.vue` (search results)
+
 ## v0.3.0 — Social Features, User Settings, UI Polish
 
 ### Server

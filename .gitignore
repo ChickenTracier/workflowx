@@ -12,3 +12,6 @@ build/
 .nuxt/
 .output/
 *.log
+
+TODO.md
+*output*

@@ -5,6 +5,7 @@
         v-if="imageUrl"
         :src="imageUrl"
         :alt="item.title || item.name || 'Preview'"
+        loading="lazy"
         class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
       />
       <div v-else class="flex items-center justify-center h-full text-gray-600 text-4xl">
@@ -33,9 +34,16 @@ const props = defineProps<{
   detailLink?: string
 }>()
 
+const imageProxy = useImageProxy()
+
 const imageUrl = computed(() => {
   const images = props.item.images || props.item.modelVersions?.[0]?.images
-  if (images && images.length > 0) return images[0].url || images[0]
+  if (images && images.length > 0) {
+    const url = images[0].url || images[0]
+    if (typeof url === 'string' && url.trim()) {
+      return imageProxy.proxyUrl(url)
+    }
+  }
   return null
 })
 

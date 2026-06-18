@@ -128,18 +128,22 @@ func (s *CacheService) BrowseLocal(modelType string, page, limit int) (*LocalSea
 	var total int64
 	var indices []model.CivitaiLocalIndex
 
-	tx := s.cacheDB.Model(&model.CivitaiLocalIndex{})
+	countTx := s.cacheDB.Model(&model.CivitaiLocalIndex{})
 	if modelType != "" {
-		tx = tx.Where("type = ?", modelType)
+		countTx = countTx.Where("type = ?", modelType)
 	}
-	tx.Count(&total)
+	countTx.Count(&total)
 
 	if total == 0 {
 		return nil, 0, nil
 	}
 
 	offset := (page - 1) * limit
-	err := tx.Order("download_count DESC").
+	dataTx := s.cacheDB.Model(&model.CivitaiLocalIndex{})
+	if modelType != "" {
+		dataTx = dataTx.Where("type = ?", modelType)
+	}
+	err := dataTx.Order("download_count DESC").
 		Offset(offset).
 		Limit(limit).
 		Find(&indices).Error

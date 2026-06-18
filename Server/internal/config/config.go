@@ -52,11 +52,12 @@ type JWTConfig struct {
 }
 
 type CivitaiConfig struct {
-	BaseURL  string        `mapstructure:"base_url"`
-	Timeout  time.Duration `mapstructure:"timeout"`
-	ProxyURL string        `mapstructure:"proxy_url"`
-	APIKey   string        `mapstructure:"api_key"`
-	CacheTTL time.Duration `mapstructure:"cache_ttl"`
+	BaseURL       string        `mapstructure:"base_url"`
+	Timeout       time.Duration `mapstructure:"timeout"`
+	ProxyURL      string        `mapstructure:"proxy_url"`
+	APIKey        string        `mapstructure:"api_key"`
+	CacheTTL      time.Duration `mapstructure:"cache_ttl"`
+	ImageCacheDir string        `mapstructure:"image_cache_dir"`
 }
 
 type UploadConfig struct {

@@ -152,7 +152,17 @@ func (s *CivitaiService) SearchModels(params ModelSearchParams) (*CivitaiSearchR
 	}
 
 	if params.Query == "" && params.Cursor == "" {
-		return s.doSearchModels(params)
+		result, err := s.doSearchModels(params)
+		if err != nil {
+			return nil, err
+		}
+		if s.cacheService != nil {
+			if len(result.Items) > 0 {
+				go s.cacheService.IndexSearchResults(result.Items)
+			}
+			go s.cacheService.Set(cacheKey, marshalTruncated(result))
+		}
+		return result, nil
 	}
 
 	if params.Query != "" && s.cacheService != nil {

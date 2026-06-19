@@ -1,0 +1,934 @@
+basePath: /api/v1
+definitions:
+  wf-server_internal_dto.AuthResponse:
+    properties:
+      access_token:
+        type: string
+      refresh_token:
+        type: string
+      user:
+        $ref: '#/definitions/wf-server_internal_dto.UserResponse'
+    type: object
+  wf-server_internal_dto.CommentResponse:
+    properties:
+      content:
+        type: string
+      created_at:
+        type: string
+      id:
+        type: integer
+      parent_id:
+        type: integer
+      user:
+        $ref: '#/definitions/wf-server_internal_dto.UserResponse'
+    type: object
+  wf-server_internal_dto.CreateCommentRequest:
+    properties:
+      content:
+        maxLength: 2000
+        type: string
+      parent_id:
+        type: integer
+    required:
+    - content
+    type: object
+  wf-server_internal_dto.CreateWorkflowRequest:
+    properties:
+      category:
+        type: string
+      cover_url:
+        type: string
+      description:
+        type: string
+      is_public:
+        type: boolean
+      tags:
+        type: string
+      title:
+        maxLength: 256
+        type: string
+      workflow_json:
+        type: string
+    required:
+    - title
+    - workflow_json
+    type: object
+  wf-server_internal_dto.LoginRequest:
+    properties:
+      password:
+        type: string
+      username:
+        type: string
+    required:
+    - password
+    - username
+    type: object
+  wf-server_internal_dto.ModelRefResponse:
+    properties:
+      civitai_model_id:
+        type: integer
+      civitai_version_id:
+        type: integer
+      download_url:
+        type: string
+      id:
+        type: integer
+      model_name:
+        type: string
+      model_type:
+        type: string
+      node_id:
+        type: string
+      preview_url:
+        type: string
+    type: object
+  wf-server_internal_dto.RegisterRequest:
+    properties:
+      email:
+        maxLength: 128
+        type: string
+      password:
+        maxLength: 128
+        minLength: 6
+        type: string
+      username:
+        maxLength: 64
+        minLength: 3
+        type: string
+    required:
+    - email
+    - password
+    - username
+    type: object
+  wf-server_internal_dto.ResendCodeRequest:
+    properties:
+      email:
+        type: string
+      type:
+        enum:
+        - register
+        - reset_password
+        type: string
+    required:
+    - email
+    type: object
+  wf-server_internal_dto.UpdateWorkflowRequest:
+    properties:
+      category:
+        type: string
+      cover_url:
+        type: string
+      description:
+        type: string
+      is_public:
+        type: boolean
+      tags:
+        type: string
+      title:
+        maxLength: 256
+        type: string
+      workflow_json:
+        type: string
+    type: object
+  wf-server_internal_dto.UserResponse:
+    properties:
+      avatar_url:
+        type: string
+      bio:
+        type: string
+      email:
+        type: string
+      email_verified:
+        type: boolean
+      id:
+        type: integer
+      role:
+        type: string
+      username:
+        type: string
+    type: object
+  wf-server_internal_dto.VerifyEmailRequest:
+    properties:
+      code:
+        type: string
+      email:
+        type: string
+    required:
+    - code
+    - email
+    type: object
+  wf-server_internal_dto.WorkflowResponse:
+    properties:
+      category:
+        type: string
+      comment_count:
+        type: integer
+      cover_url:
+        type: string
+      created_at:
+        type: string
+      description:
+        type: string
+      id:
+        type: integer
+      is_liked:
+        type: boolean
+      is_public:
+        type: boolean
+      is_starred:
+        type: boolean
+      like_count:
+        type: integer
+      model_refs:
+        items:
+          $ref: '#/definitions/wf-server_internal_dto.ModelRefResponse'
+        type: array
+      star_count:
+        type: integer
+      tags:
+        type: string
+      title:
+        type: string
+      updated_at:
+        type: string
+      user:
+        $ref: '#/definitions/wf-server_internal_dto.UserResponse'
+      view_count:
+        type: integer
+      workflow_json:
+        type: string
+    type: object
+  wf-server_internal_service.CivitaiModel:
+    properties:
+      description:
+        type: string
+      id:
+        type: integer
+      modelVersions:
+        items:
+          $ref: '#/definitions/wf-server_internal_service.CivitaiModelVersion'
+        type: array
+      name:
+        type: string
+      type:
+        type: string
+    type: object
+  wf-server_internal_service.CivitaiModelFile:
+    properties:
+      id:
+        type: integer
+      name:
+        type: string
+      pickleScanResult:
+        type: string
+      sizeKB:
+        type: number
+      type:
+        type: string
+      virusScanResult:
+        type: string
+    type: object
+  wf-server_internal_service.CivitaiModelImage:
+    properties:
+      height:
+        type: integer
+      nsfw:
+        type: string
+      type:
+        type: string
+      url:
+        type: string
+      width:
+        type: integer
+    type: object
+  wf-server_internal_service.CivitaiModelVersion:
+    properties:
+      baseModel:
+        type: string
+      description:
+        type: string
+      downloadUrl:
+        type: string
+      files:
+        items:
+          $ref: '#/definitions/wf-server_internal_service.CivitaiModelFile'
+        type: array
+      id:
+        type: integer
+      images:
+        items:
+          $ref: '#/definitions/wf-server_internal_service.CivitaiModelImage'
+        type: array
+      name:
+        type: string
+      trainedWords:
+        items:
+          type: string
+        type: array
+    type: object
+  wf-server_internal_service.CivitaiSearchResult:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/wf-server_internal_service.CivitaiModel'
+        type: array
+      metadata:
+        $ref: '#/definitions/wf-server_internal_service.SearchMetadata'
+    type: object
+  wf-server_internal_service.DownloadURLResponse:
+    properties:
+      url:
+        type: string
+    type: object
+  wf-server_internal_service.SearchMetadata:
+    properties:
+      currentPage:
+        type: integer
+      pageSize:
+        type: integer
+      totalItems:
+        type: integer
+      totalPages:
+        type: integer
+    type: object
+  wf-server_pkg_app.PageData:
+    properties:
+      list: {}
+      page:
+        type: integer
+      page_size:
+        type: integer
+      total:
+        type: integer
+      total_pages:
+        type: integer
+    type: object
+  wf-server_pkg_app.Response:
+    properties:
+      code:
+        type: integer
+      data: {}
+      message:
+        type: string
+    type: object
+info:
+  contact: {}
+  description: A ComfyUI workflow sharing platform with Civitai integration.
+  title: WF Server - ComfyUI Workflow Sharing
+  version: "1.0"
+paths:
+  /auth/login:
+    post:
+      consumes:
+      - application/json
+      description: Login with username/email and password
+      parameters:
+      - description: Login credentials
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/wf-server_internal_dto.LoginRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/wf-server_pkg_app.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/wf-server_internal_dto.AuthResponse'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/wf-server_pkg_app.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/wf-server_pkg_app.Response'
+      summary: User login
+      tags:
+      - auth
+  /auth/me:
+    get:
+      description: Get the current authenticated user's info
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/wf-server_pkg_app.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/wf-server_internal_dto.UserResponse'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/wf-server_pkg_app.Response'
+      security:
+      - BearerAuth: []
+      summary: Get current user
+      tags:
+      - auth
+  /auth/register:
+    post:
+      consumes:
+      - application/json
+      description: Create a new user account
+      parameters:
+      - description: Registration info
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/wf-server_internal_dto.RegisterRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/wf-server_pkg_app.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/wf-server_internal_dto.UserResponse'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/wf-server_pkg_app.Response'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/wf-server_pkg_app.Response'
+      summary: Register new user
+      tags:
+      - auth
+  /auth/resend-code:
+    post:
+      consumes:
+      - application/json
+      description: Resend a new verification code to the email address
+      parameters:
+      - description: Email data
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/wf-server_internal_dto.ResendCodeRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/wf-server_pkg_app.Response'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/wf-server_pkg_app.Response'
+      summary: Resend verification code
+      tags:
+      - auth
+  /auth/verify-email:
+    post:
+      consumes:
+      - application/json
+      description: Verify user email using the 6-digit code sent during registration
+      parameters:
+      - description: Verification data
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/wf-server_internal_dto.VerifyEmailRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/wf-server_pkg_app.Response'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/wf-server_pkg_app.Response'
+      summary: Verify email with code
+      tags:
+      - auth
+  /models/{id}:
+    get:
+      description: Get model detail from Civitai API
+      parameters:
+      - description: Civitai model ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/wf-server_pkg_app.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/wf-server_internal_service.CivitaiModel'
+              type: object
+      summary: Get Civitai model detail
+      tags:
+      - models
+  /models/download/{id}:
+    get:
+      description: Requires auth via Bearer header or access_token query param. type=json
+        returns download URL, type=redirect does a 302 redirect.
+      parameters:
+      - description: Civitai version ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Access token (alternative to Bearer header)
+        in: query
+        name: access_token
+        type: string
+      - default: json
+        description: 'Response type: json or redirect'
+        enum:
+        - json
+        - redirect
+        in: query
+        name: type
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/wf-server_pkg_app.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/wf-server_internal_service.DownloadURLResponse'
+              type: object
+        "302":
+          description: Found
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/wf-server_pkg_app.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/wf-server_pkg_app.Response'
+      summary: Get model download URL
+      tags:
+      - models
+  /models/search:
+    get:
+      description: Proxy search to Civitai API
+      parameters:
+      - description: Search query
+        in: query
+        name: query
+        type: string
+      - description: Tag filter
+        in: query
+        name: tag
+        type: string
+      - description: Model type filter
+        in: query
+        name: type
+        type: string
+      - default: 1
+        description: Page
+        in: query
+        name: page
+        type: integer
+      - default: 20
+        description: Results per page
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/wf-server_pkg_app.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/wf-server_internal_service.CivitaiSearchResult'
+              type: object
+      summary: Search Civitai models
+      tags:
+      - models
+  /models/versions/{id}:
+    get:
+      description: Get model version detail from Civitai API
+      parameters:
+      - description: Civitai version ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/wf-server_pkg_app.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/wf-server_internal_service.CivitaiModelVersion'
+              type: object
+      summary: Get Civitai model version
+      tags:
+      - models
+  /workflows:
+    get:
+      description: List public workflows with pagination, search and filters
+      parameters:
+      - default: 1
+        description: Page number
+        in: query
+        name: page
+        type: integer
+      - default: 20
+        description: Page size
+        in: query
+        name: page_size
+        type: integer
+      - description: Category filter
+        in: query
+        name: category
+        type: string
+      - description: Search in title/description
+        in: query
+        name: search
+        type: string
+      - default: newest
+        description: 'Sort by: newest, popular, liked'
+        in: query
+        name: sort
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/wf-server_pkg_app.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/wf-server_pkg_app.PageData'
+              type: object
+      summary: List workflows
+      tags:
+      - workflows
+    post:
+      consumes:
+      - application/json
+      description: Create a new ComfyUI workflow
+      parameters:
+      - description: Workflow data
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/wf-server_internal_dto.CreateWorkflowRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/wf-server_pkg_app.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/wf-server_internal_dto.WorkflowResponse'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/wf-server_pkg_app.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/wf-server_pkg_app.Response'
+      security:
+      - BearerAuth: []
+      summary: Create workflow
+      tags:
+      - workflows
+  /workflows/{id}:
+    delete:
+      description: Delete a workflow (owner only)
+      parameters:
+      - description: Workflow ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/wf-server_pkg_app.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/wf-server_pkg_app.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/wf-server_pkg_app.Response'
+      security:
+      - BearerAuth: []
+      summary: Delete workflow
+      tags:
+      - workflows
+    get:
+      description: Get a workflow by ID with model refs
+      parameters:
+      - description: Workflow ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/wf-server_pkg_app.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/wf-server_internal_dto.WorkflowResponse'
+              type: object
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/wf-server_pkg_app.Response'
+      summary: Get workflow detail
+      tags:
+      - workflows
+    put:
+      consumes:
+      - application/json
+      description: Update a workflow (owner only)
+      parameters:
+      - description: Workflow ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Updated fields
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/wf-server_internal_dto.UpdateWorkflowRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/wf-server_pkg_app.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/wf-server_internal_dto.WorkflowResponse'
+              type: object
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/wf-server_pkg_app.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/wf-server_pkg_app.Response'
+      security:
+      - BearerAuth: []
+      summary: Update workflow
+      tags:
+      - workflows
+  /workflows/{id}/comments:
+    get:
+      parameters:
+      - description: Workflow ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - default: 1
+        description: Page
+        in: query
+        name: page
+        type: integer
+      - default: 20
+        description: Page size
+        in: query
+        name: page_size
+        type: integer
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/wf-server_pkg_app.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/wf-server_pkg_app.PageData'
+              type: object
+      summary: List workflow comments
+      tags:
+      - comments
+    post:
+      parameters:
+      - description: Workflow ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Comment content
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/wf-server_internal_dto.CreateCommentRequest'
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/wf-server_pkg_app.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/wf-server_internal_dto.CommentResponse'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: Add comment to workflow
+      tags:
+      - comments
+  /workflows/{id}/comments/{cid}:
+    delete:
+      parameters:
+      - description: Workflow ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Comment ID
+        in: path
+        name: cid
+        required: true
+        type: integer
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/wf-server_pkg_app.Response'
+      security:
+      - BearerAuth: []
+      summary: Delete a comment
+      tags:
+      - comments
+  /workflows/{id}/like:
+    delete:
+      parameters:
+      - description: Workflow ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/wf-server_pkg_app.Response'
+      security:
+      - BearerAuth: []
+      summary: Unlike a workflow
+      tags:
+      - workflows
+    post:
+      parameters:
+      - description: Workflow ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/wf-server_pkg_app.Response'
+      security:
+      - BearerAuth: []
+      summary: Like a workflow
+      tags:
+      - workflows
+  /workflows/{id}/star:
+    delete:
+      parameters:
+      - description: Workflow ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/wf-server_pkg_app.Response'
+      security:
+      - BearerAuth: []
+      summary: Unstar a workflow
+      tags:
+      - workflows
+    post:
+      parameters:
+      - description: Workflow ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/wf-server_pkg_app.Response'
+      security:
+      - BearerAuth: []
+      summary: Star a workflow
+      tags:
+      - workflows
+securityDefinitions:
+  BearerAuth:
+    in: header
+    name: Authorization
+    type: apiKey
+swagger: "2.0"

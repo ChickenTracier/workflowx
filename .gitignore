@@ -1,7 +1,6 @@
 .env
 bin/
 uploads/
-docs/
 *.exe
 config.yaml
 civitai_cache.db

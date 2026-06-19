@@ -6,10 +6,10 @@
       </NuxtLink>
       <div class="hidden sm:flex gap-4">
         <NuxtLink to="/models" class="text-sm text-gray-300 hover:text-white transition-colors">
-          Models
+          {{ t('nav.models') }}
         </NuxtLink>
         <NuxtLink to="/workflows" class="text-sm text-gray-300 hover:text-white transition-colors">
-          Workflows
+          {{ t('nav.workflows') }}
         </NuxtLink>
       </div>
     </div>
@@ -20,7 +20,7 @@
           v-model="searchText"
           @keyup.enter="doSearch"
           type="text"
-          placeholder="Search..."
+          :placeholder="t('nav.search')"
           class="w-full pl-8 pr-3 py-2 text-sm rounded-lg bg-gray-900 border border-gray-700 text-white placeholder-gray-500 focus:outline-none focus:border-purple-600 transition-colors"
         />
         <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-500 text-xs">🔍</span>
@@ -33,7 +33,7 @@
           to="/upload"
           class="text-sm px-3 py-1.5 rounded-lg bg-purple-600 text-white hover:bg-purple-500 transition-colors"
         >
-          Upload
+          {{ t('nav.upload') }}
         </NuxtLink>
         <div ref="dropdownRef" class="relative">
           <button
@@ -42,7 +42,7 @@
           >
             <img
               v-if="user.avatar_url"
-              :src="user.avatar_url"
+              :src="avatarSrc"
               class="w-full h-full object-cover"
               :alt="user.username"
             />
@@ -57,21 +57,25 @@
             v-if="showDropdown"
             class="absolute right-0 mt-2 w-48 bg-gray-900 border border-gray-700 rounded-lg shadow-xl z-50 overflow-hidden"
           >
-            <div class="px-4 py-2 border-b border-gray-800 text-sm text-gray-300 truncate">
+            <NuxtLink
+              :to="`/users/${user?.id}`"
+              @click="showDropdown = false"
+              class="block px-4 py-2 border-b border-gray-800 text-sm text-gray-300 hover:bg-gray-800 transition-colors"
+            >
               {{ user.username }}
-            </div>
+            </NuxtLink>
             <NuxtLink
               to="/settings"
               @click="showDropdown = false"
               class="block px-4 py-2 text-sm text-gray-300 hover:bg-gray-800 transition-colors"
             >
-              Settings
+              {{ t('nav.settings') }}
             </NuxtLink>
             <button
               @click="logout"
               class="w-full text-left px-4 py-2 text-sm text-gray-300 hover:bg-gray-800 transition-colors"
             >
-              Logout
+              {{ t('nav.logout') }}
             </button>
           </div>
         </div>
@@ -81,13 +85,13 @@
           to="/login"
           class="text-sm px-3 py-1.5 rounded-lg border border-gray-700 text-gray-300 hover:border-gray-500 hover:text-white transition-colors"
         >
-          Login
+          {{ t('nav.login') }}
         </NuxtLink>
         <NuxtLink
           to="/register"
           class="text-sm px-3 py-1.5 rounded-lg bg-purple-600 text-white hover:bg-purple-500 transition-colors"
         >
-          Register
+          {{ t('nav.register') }}
         </NuxtLink>
       </template>
     </div>
@@ -95,12 +99,24 @@
 </template>
 
 <script setup lang="ts">
+const { t } = useLocale()
+
 const route = useRoute()
 const token = useCookie('token')
 const user = ref<any>(null)
 const searchText = ref('')
 const showDropdown = ref(false)
 const dropdownRef = ref<HTMLElement | null>(null)
+
+const config = useRuntimeConfig()
+const avatarSrc = computed(() => {
+  const u = user.value?.avatar_url
+  if (!u) return ''
+  if (u.startsWith('http')) return u
+  const serverBase = config.public.apiBase.replace(/\/api\/v1$/, '')
+  const path = u.startsWith('/') ? u : '/' + u
+  return serverBase + path.replace(/\/Avatars\//i, '/avatars/')
+})
 
 async function fetchUser() {
   if (!token.value) { user.value = null; return }

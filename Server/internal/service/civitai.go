@@ -3,6 +3,7 @@ package service
 import (
 	"encoding/json"
 	"fmt"
+	"log"
 	"net/http"
 	"net/url"
 	"sort"
@@ -28,7 +29,7 @@ func NewCivitaiService(cfg config.CivitaiConfig, cacheService *CacheService) *Ci
 		SetTimeout(cfg.Timeout).
 		SetHeader("User-Agent", "WF-Server/1.0")
 
-	if cfg.ProxyURL != "" {
+	if cfg.EnableProxy && cfg.ProxyURL != "" {
 		client.SetProxy(cfg.ProxyURL)
 	}
 
@@ -37,6 +38,29 @@ func NewCivitaiService(cfg config.CivitaiConfig, cacheService *CacheService) *Ci
 	}
 
 	return &CivitaiService{client: client, cacheService: cacheService}
+}
+
+func (s *CivitaiService) ReloadConfig(cfg *config.Config) {
+	c := cfg.Civitai
+	if c.BaseURL != "" {
+		s.client.SetBaseURL(c.BaseURL)
+	}
+	if c.Timeout > 0 {
+		s.client.SetTimeout(c.Timeout)
+	}
+	if c.APIKey != "" {
+		s.client.SetHeader("Authorization", "Bearer "+c.APIKey)
+	} else {
+		s.client.SetHeader("Authorization", "")
+	}
+	if c.EnableProxy && c.ProxyURL != "" {
+		s.client.SetProxy(c.ProxyURL)
+	} else {
+		s.client.RemoveProxy()
+	}
+	if s.cacheService != nil {
+		s.cacheService.SetTTL(c.CacheTTL)
+	}
 }
 
 type CivitaiModel struct {
@@ -293,7 +317,11 @@ func marshalTruncated(result *CivitaiSearchResult) string {
 			truncated.Items[i].Description = truncated.Items[i].Description[:500]
 		}
 	}
-	b, _ := json.Marshal(&truncated)
+	b, err := json.Marshal(&truncated)
+	if err != nil {
+		log.Printf("[cache] marshal truncated failed: %v", err)
+		return ""
+	}
 	return string(b)
 }
 
@@ -437,22 +465,23 @@ func (s *CivitaiService) ResolveDownloadURL(rawURL string) (string, error) {
 		downloadPath += "?" + parsedURL.RawQuery
 	}
 
-	downloadURL := fmt.Sprintf("%s://%s%s", parsedURL.Scheme, parsedURL.Host, downloadPath)
-	if parsedURL.Scheme == "" {
-		base, _ := url.Parse(s.client.BaseURL)
-		if base == nil {
-			base = &url.URL{Scheme: "https", Host: "civitai.com"}
-		}
-		downloadURL = fmt.Sprintf("%s://%s%s", base.Scheme, base.Host, downloadPath)
+	if parsedURL.Scheme != "" && parsedURL.Host != "" {
+		downloadURL := fmt.Sprintf("%s://%s%s", parsedURL.Scheme, parsedURL.Host, downloadPath)
+		return s.followDownloadRedirect(downloadURL)
 	}
 
+	base, err := url.Parse(s.client.BaseURL)
+	if err != nil || base == nil {
+		base = &url.URL{Scheme: "https", Host: "civitai.com"}
+	}
+	downloadURL := fmt.Sprintf("%s://%s%s", base.Scheme, base.Host, downloadPath)
 	return s.followDownloadRedirect(downloadURL)
 }
 
 func (s *CivitaiService) GetDownloadURL(versionID int, fileID ...int) (string, error) {
 	rawBase := s.client.BaseURL
-	base, _ := url.Parse(rawBase)
-	if base == nil {
+	base, err := url.Parse(rawBase)
+	if err != nil || base == nil {
 		base = &url.URL{Scheme: "https", Host: "civitai.com"}
 	}
 	downloadURL := fmt.Sprintf("%s://%s/api/download/models/%d", base.Scheme, base.Host, versionID)
@@ -474,8 +503,8 @@ func (s *CivitaiService) resolveRedirect(downloadURL string) (string, error) {
 		},
 	}
 
-	if s.client.GetClient().Transport != nil {
-		httpClient.Transport = s.client.GetClient().Transport
+	if tr := s.client.GetClient().Transport; tr != nil {
+		httpClient.Transport = tr
 	}
 
 	req, err := http.NewRequest("GET", downloadURL, nil)
@@ -494,30 +523,38 @@ func (s *CivitaiService) resolveRedirect(downloadURL string) (string, error) {
 	}
 	defer resp.Body.Close()
 
-	if resp.StatusCode != http.StatusFound && resp.StatusCode != http.StatusTemporaryRedirect && resp.StatusCode != http.StatusMovedPermanently {
+	if resp.StatusCode >= 500 {
 		body := make([]byte, 512)
 		n, _ := resp.Body.Read(body)
-		return "", fmt.Errorf("status %d from %s: %s", resp.StatusCode, downloadURL, string(body[:n]))
+		return "", fmt.Errorf("upstream error %d from %s: %s", resp.StatusCode, downloadURL, string(body[:n]))
 	}
 
-	location := resp.Header.Get("Location")
-	if location == "" {
-		return "", fmt.Errorf("no redirect location found in response")
+	if resp.StatusCode >= 400 {
+		return "", fmt.Errorf("auth or access denied %d from %s", resp.StatusCode, downloadURL)
 	}
 
-	parsed, err := url.Parse(location)
-	if err != nil {
-		return "", fmt.Errorf("invalid redirect url: %w", err)
-	}
-
-	if parsed.Host == "" {
-		base, _ := url.Parse(s.client.BaseURL)
-		if base != nil {
-			location = base.ResolveReference(parsed).String()
+	if resp.StatusCode >= 300 {
+		location := resp.Header.Get("Location")
+		if location == "" {
+			return "", fmt.Errorf("redirect %d from %s but no Location header", resp.StatusCode, downloadURL)
 		}
+
+		parsed, err := url.Parse(location)
+		if err != nil {
+			return "", fmt.Errorf("invalid redirect url: %w", err)
+		}
+
+		if parsed.Host == "" {
+			base, _ := url.Parse(s.client.BaseURL)
+			if base != nil {
+				location = base.ResolveReference(parsed).String()
+			}
+		}
+
+		return location, nil
 	}
 
-	return location, nil
+	return "", fmt.Errorf("unexpected status %d from %s", resp.StatusCode, downloadURL)
 }
 
 const defaultCivitaiRequestDelay = 100 * time.Millisecond

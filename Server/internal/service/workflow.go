@@ -183,14 +183,24 @@ func (s *WorkflowService) Like(userID, workflowID uint) error {
 	if exists {
 		return nil
 	}
-	return s.likeRepo.Create(&model.Like{
-		UserID:     userID,
-		WorkflowID: workflowID,
-	})
+	if err := s.likeRepo.Create(&model.Like{UserID: userID, WorkflowID: workflowID}); err != nil {
+		return err
+	}
+	return s.workflowRepo.IncrLikeCount(workflowID, 1)
 }
 
 func (s *WorkflowService) Unlike(userID, workflowID uint) error {
-	return s.likeRepo.Delete(userID, workflowID)
+	exists, err := s.likeRepo.Exists(userID, workflowID)
+	if err != nil {
+		return err
+	}
+	if !exists {
+		return nil
+	}
+	if err := s.likeRepo.Delete(userID, workflowID); err != nil {
+		return err
+	}
+	return s.workflowRepo.IncrLikeCount(workflowID, -1)
 }
 
 func (s *WorkflowService) Star(userID, workflowID uint) error {
@@ -201,14 +211,24 @@ func (s *WorkflowService) Star(userID, workflowID uint) error {
 	if exists {
 		return nil
 	}
-	return s.starRepo.Create(&model.Star{
-		UserID:     userID,
-		WorkflowID: workflowID,
-	})
+	if err := s.starRepo.Create(&model.Star{UserID: userID, WorkflowID: workflowID}); err != nil {
+		return err
+	}
+	return s.workflowRepo.IncrStarCount(workflowID, 1)
 }
 
 func (s *WorkflowService) Unstar(userID, workflowID uint) error {
-	return s.starRepo.Delete(userID, workflowID)
+	exists, err := s.starRepo.Exists(userID, workflowID)
+	if err != nil {
+		return err
+	}
+	if !exists {
+		return nil
+	}
+	if err := s.starRepo.Delete(userID, workflowID); err != nil {
+		return err
+	}
+	return s.workflowRepo.IncrStarCount(workflowID, -1)
 }
 
 func (s *WorkflowService) IsLiked(userID, workflowID uint) (bool, error) {
@@ -217,6 +237,10 @@ func (s *WorkflowService) IsLiked(userID, workflowID uint) (bool, error) {
 
 func (s *WorkflowService) IsStarred(userID, workflowID uint) (bool, error) {
 	return s.starRepo.Exists(userID, workflowID)
+}
+
+func (s *WorkflowService) IncrViewCount(workflowID uint) error {
+	return s.workflowRepo.IncrViewCount(workflowID)
 }
 
 func (s *WorkflowService) extractModelRefs(workflowID uint, workflowJSON string) []model.ModelRef {

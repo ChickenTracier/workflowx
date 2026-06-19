@@ -31,6 +31,38 @@ func (r *WorkflowRepo) Update(w *model.Workflow) error {
 	return r.db.Save(w).Error
 }
 
+func (r *WorkflowRepo) IncrViewCount(id uint) error {
+	return r.db.Model(&model.Workflow{}).Where("id = ?", id).
+		UpdateColumn("view_count", gorm.Expr("view_count + 1")).Error
+}
+
+func (r *WorkflowRepo) IncrLikeCount(id uint, delta int) error {
+	query := gorm.Expr("GREATEST(like_count + ?, 0)", delta)
+	if delta > 0 {
+		query = gorm.Expr("like_count + ?", delta)
+	}
+	return r.db.Model(&model.Workflow{}).Where("id = ?", id).
+		UpdateColumn("like_count", query).Error
+}
+
+func (r *WorkflowRepo) IncrStarCount(id uint, delta int) error {
+	query := gorm.Expr("GREATEST(star_count + ?, 0)", delta)
+	if delta > 0 {
+		query = gorm.Expr("star_count + ?", delta)
+	}
+	return r.db.Model(&model.Workflow{}).Where("id = ?", id).
+		UpdateColumn("star_count", query).Error
+}
+
+func (r *WorkflowRepo) IncrCommentCount(id uint, delta int) error {
+	query := gorm.Expr("GREATEST(comment_count + ?, 0)", delta)
+	if delta > 0 {
+		query = gorm.Expr("comment_count + ?", delta)
+	}
+	return r.db.Model(&model.Workflow{}).Where("id = ?", id).
+		UpdateColumn("comment_count", query).Error
+}
+
 func (r *WorkflowRepo) Delete(id uint) error {
 	return r.db.Delete(&model.Workflow{}, id).Error
 }

@@ -8,13 +8,13 @@
     <!-- Error -->
     <div v-else-if="error" class="text-center py-20">
       <p class="text-red-400">{{ error }}</p>
-      <NuxtLink to="/" class="mt-4 inline-block text-sm text-purple-400 hover:text-purple-300">Back</NuxtLink>
+      <NuxtLink to="/" class="mt-4 inline-block text-sm text-purple-400 hover:text-purple-300">{{ t('workflows.back') }}</NuxtLink>
     </div>
 
     <!-- Content -->
     <template v-else-if="workflow">
       <NuxtLink to="/workflows" class="inline-flex items-center gap-1 text-sm text-gray-400 hover:text-white mb-6 transition-colors">
-        ← Back to Explore
+         ← {{ t('workflows.back') }}
       </NuxtLink>
 
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
@@ -28,59 +28,17 @@
           <!-- Workflow JSON File -->
           <div v-if="workflow.workflow_json" class="p-4 rounded-xl bg-gray-900 border border-gray-800">
             <div class="flex items-center justify-between mb-3">
-              <h3 class="text-sm font-semibold text-gray-300">Workflow JSON</h3>
+              <h3 class="text-sm font-semibold text-gray-300">{{ t('workflows.json') }}</h3>
               <button
                 @click="downloadJson"
                 class="px-3 py-1.5 text-xs rounded-lg bg-purple-600 text-white hover:bg-purple-500 transition-colors"
               >
-                Download
+                {{ t('workflows.download') }}
               </button>
             </div>
             <div class="flex items-center gap-2 text-xs text-gray-400">
               <span class="px-2 py-0.5 rounded bg-gray-800">.json</span>
               <span>{{ (workflow.workflow_json.length / 1024).toFixed(1) }} KB</span>
-            </div>
-          </div>
-
-          <!-- Model Refs -->
-          <div v-if="workflow.model_refs && workflow.model_refs.length > 0" class="p-4 rounded-xl bg-gray-900 border border-gray-800">
-            <h3 class="text-sm font-semibold text-gray-300 mb-3">Models ({{ workflow.model_refs.length }})</h3>
-            <div class="grid gap-2">
-              <div
-                v-for="ref in workflow.model_refs"
-                :key="ref.id"
-                class="flex items-center justify-between p-3 rounded-lg bg-gray-800"
-              >
-                <NuxtLink
-                  v-if="ref.civitai_model_id"
-                  :to="`/models/${ref.civitai_model_id}`"
-                  class="flex items-center gap-3 min-w-0 flex-1 hover:opacity-80 transition-opacity"
-                >
-                  <img
-                    v-if="ref.preview_url"
-                    :src="imageProxy.proxyUrl(ref.preview_url)"
-                    class="w-10 h-10 rounded-lg object-cover flex-shrink-0 bg-gray-700"
-                  />
-                  <div class="min-w-0">
-                    <p class="text-sm text-white truncate">{{ ref.model_name }}</p>
-                    <p class="text-xs text-gray-500 mt-0.5">
-                      <span class="px-1.5 py-0.5 rounded bg-purple-600/20 text-purple-400 text-xs mr-1">{{ ref.model_type }}</span>
-                      Node: {{ ref.node_id }}
-                    </p>
-                  </div>
-                  <span class="flex-shrink-0 ml-2 px-2 py-1 text-xs rounded bg-purple-600/20 text-purple-400 border border-purple-600/30">View</span>
-                </NuxtLink>
-                <div v-else class="flex items-center gap-3 min-w-0 flex-1">
-                  <div class="w-10 h-10 rounded-lg bg-gray-700 flex items-center justify-center text-gray-500 text-xs flex-shrink-0">M</div>
-                  <div class="min-w-0">
-                    <p class="text-sm text-white truncate">{{ ref.model_name }}</p>
-                    <p class="text-xs text-gray-500 mt-0.5">
-                      <span class="px-1.5 py-0.5 rounded bg-purple-600/20 text-purple-400 text-xs mr-1">{{ ref.model_type }}</span>
-                      Node: {{ ref.node_id }}
-                    </p>
-                  </div>
-                </div>
-              </div>
             </div>
           </div>
         </div>
@@ -98,11 +56,11 @@
               :disabled="deleting"
               class="mt-3 px-3 py-1.5 text-xs rounded-lg border border-red-800 text-red-400 hover:bg-red-600/20 hover:text-red-300 transition-colors disabled:opacity-50"
             >
-              {{ deleting ? 'Deleting...' : 'Delete' }}
+              {{ deleting ? t('workflows.deleting') : t('workflows.remove') }}
             </button>
           </div>
 
-          <p class="text-gray-400 text-sm leading-relaxed prose prose-invert max-w-none" v-html="workflow.description || 'No description'"></p>
+          <p class="text-gray-400 text-sm leading-relaxed prose prose-invert max-w-none" v-html="workflow.description || t('models.noDesc')"></p>
 
           <!-- Author -->
           <div v-if="workflow.user" class="flex items-center gap-3 p-3 rounded-lg bg-gray-900 border border-gray-800">
@@ -125,7 +83,7 @@
             >
               <span>{{ workflow.is_liked ? '❤' : '🤍' }}</span>
               <span class="font-bold">{{ workflow.like_count || 0 }}</span>
-              <span class="hidden sm:inline">Likes</span>
+              <span class="hidden sm:inline">{{ t('workflows.likes') }}</span>
             </button>
             <button
               @click="toggleStar"
@@ -135,17 +93,58 @@
             >
               <span>{{ workflow.is_starred ? '★' : '☆' }}</span>
               <span class="font-bold">{{ workflow.star_count || 0 }}</span>
-              <span class="hidden sm:inline">Stars</span>
+              <span class="hidden sm:inline">{{ t('workflows.favorites') }}</span>
             </button>
             <div class="flex items-center gap-1 px-3 py-1.5 text-xs text-gray-400">
               <span>👁</span>
               <span class="font-bold">{{ workflow.view_count || 0 }}</span>
-              <span class="hidden sm:inline">Views</span>
+              <span class="hidden sm:inline">{{ t('workflows.views') }}</span>
             </div>
             <div class="flex items-center gap-1 px-3 py-1.5 text-xs text-gray-400">
               <span>💬</span>
               <span class="font-bold">{{ workflow.comment_count || 0 }}</span>
-              <span class="hidden sm:inline">Comments</span>
+              <span class="hidden sm:inline">{{ t('workflows.comments') }}</span>
+            </div>
+          </div>
+
+          <!-- Model Refs -->
+          <div v-if="workflow.model_refs && workflow.model_refs.length > 0" class="p-4 rounded-xl bg-gray-900 border border-gray-800">
+            <h3 class="text-sm font-semibold text-gray-300 mb-3">{{ t('workflows.models') }} ({{ workflow.model_refs.length }})</h3>
+            <div class="grid gap-2">
+              <div
+                v-for="ref in workflow.model_refs"
+                :key="ref.id"
+                class="flex items-center justify-between p-3 rounded-lg bg-gray-800"
+              >
+                <NuxtLink
+                  v-if="ref.civitai_model_id"
+                  :to="`/models/${ref.civitai_model_id}`"
+                  class="flex items-center gap-3 min-w-0 flex-1 hover:opacity-80 transition-opacity"
+                >
+                  <img
+                    v-if="ref.preview_url"
+                    :src="imageProxy.proxyUrl(ref.preview_url)"
+                    class="w-10 h-10 rounded-lg object-cover flex-shrink-0 bg-gray-700"
+                  />
+                  <div class="min-w-0">
+                    <p class="text-sm text-white truncate">{{ ref.model_name }}</p>
+                    <p class="text-xs text-gray-500 mt-0.5">
+                      <span class="px-1.5 py-0.5 rounded bg-purple-600/20 text-purple-400 text-xs mr-1">{{ ref.model_type }}</span>
+                      {{ t('workflows.node') }}: {{ ref.node_id }}
+                    </p>
+                  </div>
+                </NuxtLink>
+                <div v-else class="flex items-center gap-3 min-w-0 flex-1">
+                  <div class="w-10 h-10 rounded-lg bg-gray-700 flex items-center justify-center text-gray-500 text-xs flex-shrink-0">M</div>
+                  <div class="min-w-0">
+                    <p class="text-sm text-white truncate">{{ ref.model_name }}</p>
+                    <p class="text-xs text-gray-500 mt-0.5">
+                      <span class="px-1.5 py-0.5 rounded bg-purple-600/20 text-purple-400 text-xs mr-1">{{ ref.model_type }}</span>
+                      {{ t('workflows.node') }}: {{ ref.node_id }}
+                    </p>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -164,14 +163,14 @@
 
       <!-- Comments -->
       <div class="mt-10 border-t border-gray-800 pt-8">
-        <h3 class="text-sm font-semibold text-gray-300 mb-4">Comments ({{ totalComments }})</h3>
+        <h3 class="text-sm font-semibold text-gray-300 mb-4">{{ t('workflows.comments') }} ({{ totalComments }})</h3>
 
         <!-- New Comment -->
         <div v-if="token" class="mb-6">
           <textarea
             v-model="newComment"
             rows="2"
-            placeholder="Write a comment..."
+            :placeholder="t('workflows.writeComment')"
             class="w-full px-3 py-2 text-sm rounded-lg bg-gray-900 border border-gray-700 text-white placeholder-gray-500 focus:outline-none focus:border-purple-600 resize-none"
           ></textarea>
           <button
@@ -179,11 +178,11 @@
             :disabled="!newComment.trim() || commentSubmitting"
             class="mt-2 px-4 py-1.5 text-xs rounded-lg bg-purple-600 text-white hover:bg-purple-500 disabled:opacity-50 transition-colors"
           >
-            {{ commentSubmitting ? '...' : 'Post' }}
+            {{ commentSubmitting ? '...' : t('workflows.post') }}
           </button>
         </div>
         <NuxtLink v-else :to="`/login?redirect=/workflows/${workflow?.id}`" class="inline-block mb-6 text-sm text-purple-400 hover:text-purple-300">
-          Login to comment
+          {{ t('workflows.loginToComment') }}
         </NuxtLink>
 
         <!-- Comment List -->
@@ -199,15 +198,15 @@
                 v-if="token && user && c.user?.id === user.id"
                 @click="deleteComment(c.id)"
                 class="ml-auto text-xs text-gray-500 hover:text-red-400"
-              >Delete</button>
+              >{{ t('workflows.delete') }}</button>
             </div>
             <p class="text-sm text-gray-300">{{ c.content }}</p>
           </div>
         </div>
-        <div v-else-if="!loadingComments" class="text-sm text-gray-500">No comments yet.</div>
+        <div v-else-if="!loadingComments" class="text-sm text-gray-500">{{ t('workflows.noComments') }}</div>
 
         <div v-if="comments.length < totalComments" class="mt-4 text-center">
-          <button @click="loadMoreComments" class="text-sm text-purple-400 hover:text-purple-300">Load more</button>
+          <button @click="loadMoreComments" class="text-sm text-purple-400 hover:text-purple-300">{{ t('workflows.loadMore') }}</button>
         </div>
       </div>
     </template>
@@ -215,6 +214,7 @@
 </template>
 
 <script setup lang="ts">
+const { t } = useLocale()
 const route = useRoute()
 const config = useRuntimeConfig()
 const api = useAPI()
@@ -291,7 +291,7 @@ async function toggleStar() {
 }
 
 async function deleteWorkflow() {
-  if (!confirm('Delete this workflow?')) return
+  if (!confirm(t('workflows.deleteConfirm'))) return
   deleting.value = true
   try {
     const res = await api.deleteWorkflow(workflow.value.id)
@@ -363,10 +363,10 @@ onMounted(async () => {
     if (res.code === 0) {
       workflow.value = res.data
     } else {
-      error.value = res.message || 'Workflow not found'
+      error.value = res.message || t('errors.notFound')
     }
   } catch (e: any) {
-    error.value = e.message || 'Failed to load'
+    error.value = e.message || t('errors.loadFailed')
   } finally {
     loading.value = false
   }

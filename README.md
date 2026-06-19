@@ -30,11 +30,15 @@ wf/
 - **Workflows CRUD** — Upload, browse, search, edit, delete ComfyUI workflows
 - **Auto-parse** — Detects 30+ model node types from ComfyUI JSON (GUI + API formats)
 - **Civitai proxy** — Search models, view details, download files via server-side API key
-- **Local cache** — SQLite cache with search index, local search fallback, download-count sorting
+- **Image proxy & cache** — Server-side image caching with MD5 key, temp+rename atomic writes
+- **Local cache** — SQLite cache with search index, local search fallback, download-count sorting; periodic expiry cleanup
 - **Auth** — Register, email verification (SMTP), JWT login
-- **Social** — Like, star workflows; Star Civitai models; Comments
-- **Settings** — Private favorites toggle
-- **User navbar** — Avatar dropdown with Settings / Logout
+- **Social** — Like, star/favorite workflows; Star Civitai models; Comments with count tracking
+- **User profiles** — Avatar, bio, created workflows, favorited items (workflow + model)
+- **Settings** — Private favorites toggle, username change, avatar upload, language switcher
+- **i18n** — English / 中文 bilingual support with ~90 translation keys
+- **Config hot reload** — Edit `config.yaml` without restarting server (debounced, vim/nano safe)
+- **Cross-compile** — Pure Go SQLite driver, Makefile builds linux/darwin/windows
 
 ## Quick Start
 
@@ -99,6 +103,10 @@ node .output/server/index.mjs
 | `civitai` | `api_key` | Civitai API key (Bearer auth) |
 | `civitai` | `cache_ttl` | Search cache TTL (e.g. `1h`) |
 | `civitai` | `image_cache_dir` | Proxy image cache directory (default `./civitai_images`) |
+| `civitai` | `enable_proxy` | Use proxy for Civitai API + images |
+| `civitai` | `enable_cache` | Enable search result caching |
+| `civitai` | `enable_image_cache` | Enable image disk caching |
+| `upload` | `avatar_dir` | User avatar storage (default `./Avatars`) |
 | `smtp` | `host:port:username:password:from` | Email verification |
 | `upload` | `max_size` / `dir` / `allowed_exts` | File upload limits |
 
@@ -119,6 +127,14 @@ node .output/server/index.mjs
 | POST | `/auth/verify-email` | No | Verify with code + email |
 | POST | `/auth/resend-code` | No | Resend verification code |
 | PATCH | `/auth/settings` | Yes | Update private_favorites |
+| POST | `/auth/profile` | Yes | Update username / avatar |
+
+### Users
+| Method | Path | Auth | Description |
+|--------|------|------|-------------|
+| GET | `/users/:id` | No | User profile |
+| GET | `/users/:id/workflows` | No | User's workflows |
+| GET | `/users/:id/favorites` | No | User's favorites |
 
 ### Models (Civitai)
 | Method | Path | Auth | Description |
@@ -140,7 +156,7 @@ node .output/server/index.mjs
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
 | GET | `/workflows?search=&category=&page=&page_size=` | No | List public workflows |
-| GET | `/workflows/:id` | No | Detail with model_refs |
+| GET | `/workflows/:id` | Opt | Detail with model_refs, is_liked/is_starred if token present |
 | POST | `/workflows` | Yes | Create workflow |
 | PUT | `/workflows/:id` | Yes | Update (owner) |
 | DELETE | `/workflows/:id` | Yes | Delete (owner) |
@@ -171,6 +187,10 @@ Auto-migrated on startup. No manual SQL needed.
 - **Search** (with query): runs remote Civitai API + local LIKE search in parallel via goroutines, merges results, sorts by `downloadCount DESC`
 - **Cache**: search responses cached with TTL; cache write is async (non-blocking)
 - **Fallback**: if Civitai fails, serves local index results
+
+## Config Hot Reload
+
+Edit `config.yaml` on a running server — changes to `civitai` section (proxy, API key, TTL, toggles) take effect immediately via fsnotify. No restart needed.
 
 ## Cross-Compile
 

@@ -52,18 +52,22 @@ type JWTConfig struct {
 }
 
 type CivitaiConfig struct {
-	BaseURL       string        `mapstructure:"base_url"`
-	Timeout       time.Duration `mapstructure:"timeout"`
-	ProxyURL      string        `mapstructure:"proxy_url"`
-	APIKey        string        `mapstructure:"api_key"`
-	CacheTTL      time.Duration `mapstructure:"cache_ttl"`
-	ImageCacheDir string        `mapstructure:"image_cache_dir"`
+	BaseURL        string        `mapstructure:"base_url"`
+	Timeout        time.Duration `mapstructure:"timeout"`
+	ProxyURL       string        `mapstructure:"proxy_url"`
+	APIKey         string        `mapstructure:"api_key"`
+	CacheTTL       time.Duration `mapstructure:"cache_ttl"`
+	ImageCacheDir  string        `mapstructure:"image_cache_dir"`
+	EnableProxy    bool          `mapstructure:"enable_proxy"`
+	EnableCache    bool          `mapstructure:"enable_cache"`
+	EnableImageCache bool        `mapstructure:"enable_image_cache"`
 }
 
 type UploadConfig struct {
 	MaxSize     int64    `mapstructure:"max_size"`
 	AllowedExts []string `mapstructure:"allowed_exts"`
 	Dir         string   `mapstructure:"dir"`
+	AvatarDir   string   `mapstructure:"avatar_dir"`
 }
 
 type SMTPConfig struct {

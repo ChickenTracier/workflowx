@@ -46,8 +46,9 @@ func (r *CommentRepo) ListByWorkflow(workflowID uint, page, pageSize int) ([]mod
 	return comments, total, err
 }
 
-func (r *CommentRepo) Delete(id uint) error {
-	return r.db.Delete(&model.Comment{}, id).Error
+func (r *CommentRepo) Delete(id uint) (int64, error) {
+	result := r.db.Delete(&model.Comment{}, id)
+	return result.RowsAffected, result.Error
 }
 
 type LikeRepo struct {
@@ -96,7 +97,10 @@ func (r *StarRepo) Exists(userID, workflowID uint) (bool, error) {
 
 func (r *StarRepo) ListByUser(userID uint, page, pageSize int) ([]model.Workflow, int64, error) {
 	var total int64
-	err := r.db.Model(&model.Star{}).Where("user_id = ?", userID).Count(&total).Error
+	err := r.db.Table("stars").
+		Joins("JOIN workflows ON workflows.id = stars.workflow_id AND workflows.deleted_at IS NULL").
+		Where("stars.user_id = ?", userID).
+		Count(&total).Error
 	if err != nil {
 		return nil, 0, err
 	}
@@ -105,6 +109,7 @@ func (r *StarRepo) ListByUser(userID uint, page, pageSize int) ([]model.Workflow
 	offset := (page - 1) * pageSize
 	err = r.db.Table("workflows").
 		Joins("JOIN stars ON stars.workflow_id = workflows.id AND stars.user_id = ?", userID).
+		Where("workflows.deleted_at IS NULL").
 		Preload("User").
 		Order("stars.created_at DESC").
 		Offset(offset).
@@ -134,4 +139,10 @@ func (r *CivitaiFavoriteRepo) Exists(userID uint, civitaiModelID int) (bool, err
 	var count int64
 	err := r.db.Model(&model.CivitaiFavorite{}).Where("user_id = ? AND civitai_model_id = ?", userID, civitaiModelID).Count(&count).Error
 	return count > 0, err
+}
+
+func (r *CivitaiFavoriteRepo) ListByUser(userID uint) ([]model.CivitaiFavorite, error) {
+	var favs []model.CivitaiFavorite
+	err := r.db.Where("user_id = ?", userID).Order("created_at DESC").Find(&favs).Error
+	return favs, err
 }

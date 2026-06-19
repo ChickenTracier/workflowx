@@ -15,7 +15,8 @@ type User struct {
 	AvatarURL        string         `gorm:"type:text" json:"avatar_url,omitempty"`
 	Bio              string         `gorm:"type:text" json:"bio,omitempty"`
 	Role             string         `gorm:"size:16;default:user" json:"role"`
-	PrivateFavorites bool           `gorm:"default:false" json:"private_favorites"`
+	PrivateFavorites  bool           `gorm:"default:false" json:"private_favorites"`
+	PreferredLanguage string         `gorm:"size:8;default:en" json:"preferred_language"`
 	CreatedAt        time.Time      `json:"created_at"`
 	UpdatedAt        time.Time      `json:"updated_at"`
 	DeletedAt        gorm.DeletedAt `gorm:"index" json:"-"`

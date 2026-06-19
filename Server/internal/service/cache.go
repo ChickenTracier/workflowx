@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"wf-server/internal/model"
@@ -15,12 +16,31 @@ import (
 
 type CacheService struct {
 	cacheDB *gorm.DB
-	ttl     time.Duration
+	ttl     atomic.Int64
 }
 
 func NewCacheService(db *gorm.DB, ttl time.Duration) *CacheService {
 	db.AutoMigrate(&model.CivitaiCache{}, &model.CivitaiLocalIndex{})
-	return &CacheService{cacheDB: db, ttl: ttl}
+	s := &CacheService{cacheDB: db}
+	s.ttl.Store(int64(ttl))
+	return s
+}
+
+func (s *CacheService) SetTTL(ttl time.Duration) {
+	s.ttl.Store(int64(ttl))
+}
+
+func (s *CacheService) getTTL() time.Duration {
+	return time.Duration(s.ttl.Load())
+}
+
+func (s *CacheService) StartCleanupJob(interval time.Duration) {
+	go func() {
+		for {
+			time.Sleep(interval)
+			s.cacheDB.Where("expires_at <= ?", time.Now()).Delete(&model.CivitaiCache{})
+		}
+	}()
 }
 
 func buildCacheKey(base string, params map[string]string) string {
@@ -59,7 +79,7 @@ func (s *CacheService) Set(key, response string) {
 	if err == nil {
 		s.cacheDB.Model(&existing).Updates(map[string]interface{}{
 			"response":   response,
-			"expires_at": time.Now().Add(s.ttl),
+			"expires_at": time.Now().Add(s.getTTL()),
 			"hit_count":  gorm.Expr("hit_count + 1"),
 		})
 		return
@@ -68,7 +88,7 @@ func (s *CacheService) Set(key, response string) {
 	s.cacheDB.Create(&model.CivitaiCache{
 		CacheKey:  key,
 		Response:  response,
-		ExpiresAt: time.Now().Add(s.ttl),
+		ExpiresAt: time.Now().Add(s.getTTL()),
 	})
 }
 
@@ -227,6 +247,32 @@ func (s *CacheService) SearchLocal(query string, modelType string, limit int) (*
 			TotalPages: 1,
 		},
 	}, nil
+}
+
+type FavoriteModel struct {
+	ID            int
+	Name          string
+	Description   string
+	ImageURL      string
+	Type          string
+	DownloadCount int
+}
+
+func (s *CacheService) GetModelsByIDs(ids []int) []FavoriteModel {
+	var indices []model.CivitaiLocalIndex
+	s.cacheDB.Where("model_id IN ?", ids).Find(&indices)
+	results := make([]FavoriteModel, len(indices))
+	for i, idx := range indices {
+		results[i] = FavoriteModel{
+			ID:            idx.ModelID,
+			Name:          idx.Name,
+			Description:   idx.Description,
+			ImageURL:      idx.ImageURL,
+			Type:          idx.Type,
+			DownloadCount: idx.DownloadCount,
+		}
+	}
+	return results
 }
 
 func (s *CacheService) GetCached(key string, fetcher func() (interface{}, error)) (interface{}, error) {

@@ -9,8 +9,9 @@ type UserResponse struct {
 	EmailVerified    bool   `json:"email_verified"`
 	AvatarURL        string `json:"avatar_url,omitempty"`
 	Bio              string `json:"bio,omitempty"`
-	Role             string `json:"role"`
-	PrivateFavorites bool   `json:"private_favorites"`
+	Role              string `json:"role"`
+	PrivateFavorites  bool   `json:"private_favorites"`
+	PreferredLanguage string `json:"preferred_language"`
 }
 
 func ToUserResponse(u *model.User) UserResponse {
@@ -22,7 +23,8 @@ func ToUserResponse(u *model.User) UserResponse {
 		AvatarURL:        u.AvatarURL,
 		Bio:              u.Bio,
 		Role:             u.Role,
-		PrivateFavorites: u.PrivateFavorites,
+		PrivateFavorites:  u.PrivateFavorites,
+		PreferredLanguage: u.PreferredLanguage,
 	}
 }
 

@@ -10,7 +10,7 @@ import (
 
 func InitDB(cfg config.DBConfig) (*gorm.DB, error) {
 	logLevel := logger.Warn
-	if ginMode := cfg.Host; ginMode == "localhost" {
+	if cfg.Host == "localhost" {
 		logLevel = logger.Info
 	}
 

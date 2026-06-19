@@ -1,10 +1,10 @@
 <template>
   <div class="max-w-md mx-auto mt-20">
-    <h1 class="text-2xl font-bold text-center mb-8">Register</h1>
+    <h1 class="text-2xl font-bold text-center mb-8">{{ t('auth.register') }}</h1>
 
     <form @submit.prevent="handleRegister" class="space-y-4">
       <div>
-        <label class="block text-sm text-gray-400 mb-1">Username</label>
+        <label class="block text-sm text-gray-400 mb-1">{{ t('auth.username') }}</label>
         <input
           v-model="username"
           type="text"
@@ -12,30 +12,30 @@
           minlength="3"
           maxlength="64"
           class="w-full px-4 py-3 rounded-xl bg-gray-900 border border-gray-800 text-white placeholder-gray-500 focus:outline-none focus:border-purple-600 transition-colors"
-          placeholder="Choose a username"
+          :placeholder="t('auth.username')"
         />
       </div>
 
       <div>
-        <label class="block text-sm text-gray-400 mb-1">Email</label>
+        <label class="block text-sm text-gray-400 mb-1">{{ t('auth.email') }}</label>
         <input
           v-model="email"
           type="email"
           required
           class="w-full px-4 py-3 rounded-xl bg-gray-900 border border-gray-800 text-white placeholder-gray-500 focus:outline-none focus:border-purple-600 transition-colors"
-          placeholder="Enter your email"
+          :placeholder="t('auth.email')"
         />
       </div>
 
       <div>
-        <label class="block text-sm text-gray-400 mb-1">Password</label>
+        <label class="block text-sm text-gray-400 mb-1">{{ t('auth.password') }}</label>
         <input
           v-model="password"
           type="password"
           required
           minlength="6"
           class="w-full px-4 py-3 rounded-xl bg-gray-900 border border-gray-800 text-white placeholder-gray-500 focus:outline-none focus:border-purple-600 transition-colors"
-          placeholder="Create a password"
+          :placeholder="t('auth.password')"
         />
       </div>
 
@@ -47,18 +47,19 @@
         class="w-full py-3 rounded-xl bg-purple-600 text-white hover:bg-purple-500 disabled:opacity-50 transition-colors flex items-center justify-center gap-2"
       >
         <span v-if="loading" class="inline-block w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
-        {{ loading ? 'Sending...' : 'Register' }}
+        {{ loading ? t('auth.register') + '...' : t('auth.register') }}
       </button>
     </form>
 
     <p class="text-center mt-6 text-sm text-gray-500">
-      Already have an account?
-      <NuxtLink to="/login" class="text-purple-400 hover:text-purple-300">Login</NuxtLink>
+      {{ t('auth.hasAccount') }}
+      <NuxtLink to="/login" class="text-purple-400 hover:text-purple-300">{{ t('auth.login') }}</NuxtLink>
     </p>
   </div>
 </template>
 
 <script setup lang="ts">
+const { t } = useLocale()
 const api = useAPI()
 const username = ref('')
 const email = ref('')
@@ -75,10 +76,10 @@ async function handleRegister() {
     if (res.code === 0) {
       navigateTo(`/verify?code=${btoa(email.value)}`)
     } else {
-      error.value = res.message || 'Registration failed'
+      error.value = res.message || t('errors.registerFailed')
     }
   } catch (e: any) {
-    error.value = e.message || 'Network error'
+    error.value = e.message || t('errors.networkError')
   } finally {
     loading.value = false
   }

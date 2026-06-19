@@ -58,8 +58,25 @@ export function useAPI() {
   function resendCode(email: string, type: string) {
     return post('/auth/resend-code', { email, type })
   }
-  function updateSettings(privateFavorites?: boolean) {
-    return patch('/auth/settings', { private_favorites: privateFavorites })
+  function updateSettings(data: { private_favorites?: boolean; preferred_language?: string }) {
+    return patch('/auth/settings', data)
+  }
+  function updateProfile(form: FormData) {
+    return $fetch<ApiResponse>(`${base}/auth/profile`, {
+      method: 'POST',
+      headers: authHeaders(),
+      body: form,
+    })
+  }
+
+  function getUser(id: number) {
+    return get(`/users/${id}`)
+  }
+  function getUserWorkflows(id: number, page = 1, pageSize = 20) {
+    return get(`/users/${id}/workflows`, { page: String(page), page_size: String(pageSize) })
+  }
+  function getUserFavorites(id: number, page = 1, pageSize = 20) {
+    return get(`/users/${id}/favorites`, { page: String(page), page_size: String(pageSize) })
   }
 
   function upload(path: string, form: FormData) {
@@ -145,7 +162,8 @@ export function useAPI() {
   }
 
 	return {
-		register, login, me, verifyEmail, resendCode, updateSettings,
+		register, login, me, verifyEmail, resendCode, updateSettings, updateProfile,
+		getUser, getUserWorkflows, getUserFavorites,
 		searchModels, getModel, getModelVersion, downloadByURL,
 		listWorkflows, getWorkflow, createWorkflow, updateWorkflow, deleteWorkflow,
 		likeWorkflow, unlikeWorkflow, starWorkflow, unstarWorkflow,

@@ -1,6 +1,9 @@
 package router
 
 import (
+	"log"
+	"time"
+
 	"wf-server/internal/config"
 	"wf-server/internal/handler"
 	"wf-server/internal/middleware"
@@ -13,7 +16,7 @@ import (
 	"gorm.io/gorm"
 )
 
-func Setup(cfg *config.Config, db *gorm.DB, cacheDB *gorm.DB) *gin.Engine {
+func Setup(cfg *config.Config, db *gorm.DB, cacheDB *gorm.DB, configPath string) *gin.Engine {
 	if cfg.Server.Mode == "release" {
 		gin.SetMode(gin.ReleaseMode)
 	}
@@ -24,6 +27,9 @@ func Setup(cfg *config.Config, db *gorm.DB, cacheDB *gorm.DB) *gin.Engine {
 	r.Use(middleware.CORS())
 
 	r.Static("/uploads", cfg.Upload.Dir)
+	if cfg.Upload.AvatarDir != "" {
+		r.Static("/avatars", cfg.Upload.AvatarDir)
+	}
 	r.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
 
 	userRepo := repository.NewUserRepo(db)
@@ -39,12 +45,12 @@ func Setup(cfg *config.Config, db *gorm.DB, cacheDB *gorm.DB) *gin.Engine {
 	verifyService := service.NewVerifyService(verifyRepo, userRepo, emailService)
 
 	authService := service.NewAuthService(userRepo, cfg.JWT, verifyService)
-	civitaiService := service.NewCivitaiService(cfg.Civitai, func() *service.CacheService {
-		if cacheDB != nil {
-			return service.NewCacheService(cacheDB, cfg.Civitai.CacheTTL)
-		}
-		return nil
-	}())
+	var cacheSvc *service.CacheService
+	if cfg.Civitai.EnableCache && cacheDB != nil {
+		cacheSvc = service.NewCacheService(cacheDB, cfg.Civitai.CacheTTL)
+		cacheSvc.StartCleanupJob(1 * time.Hour)
+	}
+	civitaiService := service.NewCivitaiService(cfg.Civitai, cacheSvc)
 
 	authHandler := handler.NewAuthHandler(authService, userRepo)
 	civitaiHandler := handler.NewCivitaiHandler(civitaiService, authService, civitaiFavoriteRepo)
@@ -56,7 +62,20 @@ func Setup(cfg *config.Config, db *gorm.DB, cacheDB *gorm.DB) *gin.Engine {
 
 	commentHandler := handler.NewCommentHandler(commentRepo, workflowRepo)
 
-	imageHandler := handler.NewImageHandler(cfg.Civitai.ImageCacheDir, cfg.Civitai.ProxyURL)
+	imageHandler := handler.NewImageHandler(cfg.Civitai.ImageCacheDir, cfg.Civitai.ProxyURL, cfg.Civitai.EnableImageCache, cfg.Civitai.EnableProxy)
+
+	userHandler := handler.NewUserHandler(userRepo, workflowRepo, starRepo, civitaiFavoriteRepo, authService, cacheSvc, cfg.Upload.AvatarDir)
+
+	if configPath != "" {
+		watcher := config.NewWatcher(configPath)
+		watcher.OnReload(func(newCfg *config.Config) {
+			civitaiService.ReloadConfig(newCfg)
+			imageHandler.ReloadProxyURL(newCfg.Civitai.ProxyURL, newCfg.Civitai.EnableProxy)
+		})
+		if err := watcher.Start(); err != nil {
+			log.Printf("[config] watcher start failed: %v", err)
+		}
+	}
 
 	api := r.Group("/api/v1")
 	{
@@ -72,6 +91,7 @@ func Setup(cfg *config.Config, db *gorm.DB, cacheDB *gorm.DB) *gin.Engine {
 			auth.POST("/login", authHandler.Login)
 			auth.GET("/me", middleware.Auth(authService), authHandler.Me)
 			auth.PATCH("/settings", middleware.Auth(authService), authHandler.UpdateSettings)
+			auth.POST("/profile", middleware.Auth(authService), userHandler.UpdateProfile)
 			auth.POST("/verify-email", verifyHandler.VerifyEmail)
 			auth.POST("/verify-code", verifyHandler.VerifyByCode)
 			auth.POST("/resend-code", verifyHandler.ResendCode)
@@ -95,7 +115,11 @@ func Setup(cfg *config.Config, db *gorm.DB, cacheDB *gorm.DB) *gin.Engine {
 		}
 
 		api.GET("/workflows", workflowHandler.List)
-		api.GET("/workflows/:id", workflowHandler.GetByID)
+		api.GET("/workflows/:id", middleware.OptionalAuth(authService), workflowHandler.GetByID)
+
+		api.GET("/users/:id", userHandler.GetProfile)
+		api.GET("/users/:id/workflows", userHandler.GetUserWorkflows)
+		api.GET("/users/:id/favorites", userHandler.GetUserFavorites)
 
 		authed := api.Group("")
 		authed.Use(middleware.Auth(authService))

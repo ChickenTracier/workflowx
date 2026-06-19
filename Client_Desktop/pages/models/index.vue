@@ -2,9 +2,9 @@
   <div>
     <div class="text-center py-12">
       <h1 class="text-4xl sm:text-5xl font-bold mb-4 bg-gradient-to-r from-purple-400 to-pink-400 bg-clip-text text-transparent">
-        AI Models
+        {{ t('models.title') }}
       </h1>
-      <p class="text-gray-400 text-lg">Browse models from Civitai</p>
+      <p class="text-gray-400 text-lg">{{ t('models.browse') }}</p>
     </div>
 
     <div v-if="loading" class="text-center py-20">
@@ -13,7 +13,7 @@
 
     <div v-else-if="error" class="text-center py-20">
       <p class="text-red-400">{{ error }}</p>
-      <button @click="fetchData" class="mt-4 text-sm text-purple-400 hover:text-purple-300">Retry</button>
+      <button @click="fetchData" class="mt-4 text-sm text-purple-400 hover:text-purple-300">{{ t('models.retry') }}</button>
     </div>
 
     <div v-else-if="items.length > 0" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
@@ -21,7 +21,7 @@
     </div>
 
     <div v-else class="text-center py-20">
-      <p class="text-gray-500 text-lg">No results found</p>
+      <p class="text-gray-500 text-lg">{{ t('models.noResults') }}</p>
     </div>
 
     <div v-if="!search && totalPages > 1" class="flex justify-center gap-2 mt-10">
@@ -35,13 +35,15 @@
     <div v-if="search && nextCursor" class="flex justify-center mt-10">
       <button @click="loadMore" :disabled="loadingMore"
         class="px-8 py-3 rounded-xl bg-gray-900 border border-gray-800 text-gray-300 hover:border-purple-600 hover:text-white disabled:opacity-50 transition-colors text-sm">
-        {{ loadingMore ? 'Loading...' : 'Load More' }}
+        {{ loadingMore ? t('models.loading') : t('models.loadMore') }}
       </button>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+const { t } = useLocale()
+
 const route = useRoute()
 const api = useAPI()
 const search = ref((route.query.search as string) || '')
@@ -53,8 +55,8 @@ const loadingMore = ref(false)
 const error = ref('')
 const nextCursor = ref('')
 
-if (search.value) useHead({ title: `Search: ${search.value} - Models - WF` })
-else useHead({ title: 'Models - WF' })
+if (search.value) useHead({ title: `${t('nav.search')}: ${search.value} - ${t('models.title')} - WF` })
+else useHead({ title: `${t('models.title')} - WF` })
 
 async function fetchData() {
   loading.value = true
@@ -71,7 +73,7 @@ async function fetchData() {
       nextCursor.value = res.data.metadata?.nextCursor || ''
       totalPages.value = res.data.metadata?.totalPages || 1
     }
-  } catch (e: any) { error.value = e.message || 'Failed to load' }
+  } catch (e: any) { error.value = e.message || t('errors.loadFailed') }
   finally { loading.value = false }
 }
 
@@ -84,7 +86,7 @@ async function loadMore() {
       items.value = [...items.value, ...(res.data.items || [])]
       nextCursor.value = res.data.metadata?.nextCursor || ''
     }
-  } catch (e: any) { error.value = e.message || 'Failed to load more' }
+  } catch (e: any) { error.value = e.message || t('errors.loadFailed') }
   finally { loadingMore.value = false }
 }
 

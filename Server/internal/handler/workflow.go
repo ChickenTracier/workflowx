@@ -87,6 +87,8 @@ func (h *WorkflowHandler) GetByID(c *gin.Context) {
 		isStarred, _ = h.workflowService.IsStarred(userID, uint(id))
 	}
 
+	h.workflowService.IncrViewCount(uint(id))
+
 	app.Success(c, dto.ToWorkflowResponse(w, refs, isLiked, isStarred))
 }
 
@@ -368,6 +370,8 @@ func (h *CommentHandler) Create(c *gin.Context) {
 		return
 	}
 
+	h.workflowRepo.IncrCommentCount(uint(wID), 1)
+
 	app.Success(c, dto.ToCommentResponse(comment))
 }
 
@@ -430,9 +434,14 @@ func (h *CommentHandler) Delete(c *gin.Context) {
 		return
 	}
 
-	if err := h.commentRepo.Delete(uint(cID)); err != nil {
+	rows, err := h.commentRepo.Delete(uint(cID))
+	if err != nil {
 		app.Error(c, http.StatusInternalServerError, errcode.ErrorInternal)
 		return
+	}
+
+	if rows > 0 {
+		h.workflowRepo.IncrCommentCount(uint(wID), -1)
 	}
 
 	app.Success(c, nil)

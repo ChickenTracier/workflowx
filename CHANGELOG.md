@@ -1,5 +1,59 @@
 # Changelog
 
+## v0.5.5 — Config Reload, User Profiles, i18n, Bug Fixes
+
+### Server
+
+#### Features
+- **Config hot reload**: `config/watcher.go` — fsnotify watches `config.yaml`, auto-reloads Civitai proxy/TTL/API key and ImageHandler proxy without restart (debounced 300ms)
+- **Config toggles**: `enable_proxy`, `enable_cache`, `enable_image_cache` — can turn off cache/proxy without clearing config values
+- **User profiles**: `GET /users/:id`, `GET /users/:id/workflows`, `GET /users/:id/favorites`
+- **Profile update**: `POST /auth/profile` — change username + avatar upload (multipart)
+- **Avatar storage**: `upload.avatar_dir` config (default `./Avatars`), served via `/avatars`
+- **i18n**: `User.preferred_language` field; `PATCH /auth/settings` accepts `preferred_language`
+
+#### Counter & Logic Fixes
+- **Counters**: `like_count`, `star_count` now increment on like/star and decrement on unlike/unstar (was always 0)
+- **Comment count**: increments on create/decrement on delete (was always 0)
+- **View count**: increments on `GET /workflows/:id` (was never incremented)
+- **Negative guard**: all counter decrements use `GREATEST(count + delta, 0)` — can never go negative
+- **Unlike/Unstar**: check `Exists()` before deleting and decrementing to prevent counter drift
+- **Comment delete**: returns `RowsAffected`, only decrements if a row was actually deleted (prevents TOCTOU double-decrement)
+- **Optional auth**: `GET /workflows/:id` now uses `OptionalAuth` middleware — extracts user ID from token if present so `is_liked`/`is_starred` are returned correctly for authenticated users
+- **Favorites in profile**: `GET /users/:id/favorites` now also returns Civitai model favorites (from `civitai_favorites` table), not just starred workflows
+- **Favorite pagination**: total now reflects actual DB count, not just current page slice
+- **Soft-delete guard**: `ListByUser` excludes soft-deleted workflows from star results
+
+#### Bug Fixes (20 total)
+- **Data race on `http.Client.Transport`** — `image.go`: added `sync.RWMutex` protection for hot-reload Transport swap; old transport `CloseIdleConnections()` called before discard
+- **Missing 308 redirect** — `resolveRedirect` now uses range checks (≥500/≥400/≥300) instead of hardcoded status list
+- **Image cache corruption** — writes to temp file then `os.Rename` (atomic); write failures remove temp file
+- **marshalTruncated** — no longer silently discards `json.Marshal` errors; logs and returns empty string
+- **Cache data race** — `CacheService.ttl` now uses `sync/atomic.Int64`
+- **Config watcher** — now triggers on `Write`, `Create`, and `Rename` events (vim/nano safe); debounced at 300ms
+- **Periodic cache cleanup** — `StartCleanupJob` deletes expired `civitai_cache` rows every hour
+- `url.Parse` errors no longer silently discarded in `ResolveDownloadURL` / `GetDownloadURL`
+- Misleading variable name fixed (`ginMode` → direct condition)
+
+### Client
+
+#### Features
+- **Profile page** (`pages/users/[id].vue`): avatar, username, email, created workflows grid, favorites grid
+- **Settings page**: username change, avatar upload with preview, language switcher (English / 中文)
+- **i18n framework**: `composables/useLocale.ts` — reactive locale, `t(key)`, `setLocale`, localStorage + browser fallback
+- **Language packs**: `locales/en.ts` + `locales/zh.ts` — ~90 keys covering all UI text + error messages
+- **Image proxy**: `composables/useImageProxy.ts` — routes Civitai image URLs through server cache
+- **Workflow cards**: show `cover_url` image when no Civitai image available
+- **NavBar dropdown**: username links to `/users/:id` profile; Settings link
+- **Star → 收藏**: all "Star/Stars" labels changed to "收藏/Favorites" in UI
+
+#### Fixes
+- **SSR crash**: `useLocale.initLocale()` guards `navigator` access with try/catch and `import.meta.client`
+- **ModelCard crash**: `typeof url === 'string'` guard prevents `TypeError` when image URL is an object
+- **Avatar URLs**: all 3 avatar render points use consistent server-base URL construction with case-insensitive `/avatars/` normalization
+- **Workflow detail**: Models section moved to right sidebar below stats; View badge removed
+- **Counter UI**: optimistic like/star/comment count updates in client reflect the now-working server counters
+
 ## v0.4.0 — Image Proxy & Cache
 
 ### Server

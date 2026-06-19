@@ -76,5 +76,6 @@ type ResendCodeRequest struct {
 }
 
 type UpdateSettingsRequest struct {
-	PrivateFavorites *bool `json:"private_favorites"`
+	PrivateFavorites  *bool   `json:"private_favorites"`
+	PreferredLanguage *string `json:"preferred_language"`
 }

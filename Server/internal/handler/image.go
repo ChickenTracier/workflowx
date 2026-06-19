@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"wf-server/pkg/app"
@@ -18,29 +19,50 @@ import (
 )
 
 type ImageHandler struct {
-	cacheDir string
-	client   *http.Client
+	cacheDir    string
+	enableCache bool
+	mu          sync.RWMutex
+	client      *http.Client
 }
 
-func NewImageHandler(cacheDir, proxyURL string) *ImageHandler {
+func NewImageHandler(cacheDir, proxyURL string, enableCache, enableProxy bool) *ImageHandler {
 	if cacheDir == "" {
 		cacheDir = "./civitai_images"
 	}
 	os.MkdirAll(cacheDir, 0755)
 
 	transport := &http.Transport{}
-	if proxyURL != "" {
+	if enableProxy && proxyURL != "" {
 		if u, err := url.Parse(proxyURL); err == nil {
 			transport.Proxy = http.ProxyURL(u)
 		}
 	}
 
 	return &ImageHandler{
-		cacheDir: cacheDir,
+		cacheDir:    cacheDir,
+		enableCache: enableCache,
 		client: &http.Client{
 			Transport: transport,
 			Timeout:   30 * time.Second,
 		},
+	}
+}
+
+func (h *ImageHandler) ReloadProxyURL(proxyURL string, enableProxy bool) {
+	transport := &http.Transport{}
+	if enableProxy && proxyURL != "" {
+		if u, err := url.Parse(proxyURL); err == nil {
+			transport.Proxy = http.ProxyURL(u)
+		}
+	}
+
+	h.mu.Lock()
+	old := h.client.Transport
+	h.client.Transport = transport
+	h.mu.Unlock()
+
+	if oldTransport, ok := old.(*http.Transport); ok {
+		oldTransport.CloseIdleConnections()
 	}
 }
 
@@ -73,12 +95,14 @@ func (h *ImageHandler) ProxyCivitai(c *gin.Context) {
 	}
 	cachePath := filepath.Join(h.cacheDir, cacheKey+ext)
 
-	if _, err := os.Stat(cachePath); err == nil {
-		contentType := contentTypeForExt(ext)
-		c.Header("Content-Type", contentType)
-		c.Header("Cache-Control", "public, max-age=86400")
-		c.File(cachePath)
-		return
+	if h.enableCache {
+		if _, err := os.Stat(cachePath); err == nil {
+			contentType := contentTypeForExt(ext)
+			c.Header("Content-Type", contentType)
+			c.Header("Cache-Control", "public, max-age=86400")
+			c.File(cachePath)
+			return
+		}
 	}
 
 	req, err := http.NewRequest("GET", rawURL, nil)
@@ -88,7 +112,9 @@ func (h *ImageHandler) ProxyCivitai(c *gin.Context) {
 	}
 	req.Header.Set("User-Agent", "WF-Server/1.0")
 
+	h.mu.RLock()
 	resp, err := h.client.Do(req)
+	h.mu.RUnlock()
 	if err != nil {
 		app.Error(c, http.StatusInternalServerError, errcode.ErrorInternal, "fetch image failed")
 		return
@@ -101,21 +127,25 @@ func (h *ImageHandler) ProxyCivitai(c *gin.Context) {
 		return
 	}
 
-	f, err := os.Create(cachePath)
-	if err != nil {
-		app.Error(c, http.StatusInternalServerError, errcode.ErrorInternal, "cache write failed")
-		return
-	}
-	defer f.Close()
-
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
-		os.Remove(cachePath)
 		app.Error(c, http.StatusInternalServerError, errcode.ErrorInternal, "read image failed")
 		return
 	}
 
-	f.Write(body)
+	if h.enableCache {
+		tmpPath := cachePath + ".tmp"
+		f, err := os.Create(tmpPath)
+		if err == nil {
+			if _, err := f.Write(body); err != nil {
+				f.Close()
+				os.Remove(tmpPath)
+			} else {
+				f.Close()
+				os.Rename(tmpPath, cachePath)
+			}
+		}
+	}
 
 	contentType := resp.Header.Get("Content-Type")
 	if contentType == "" {

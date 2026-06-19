@@ -147,6 +147,10 @@ func (h *AuthHandler) UpdateSettings(c *gin.Context) {
 		user.PrivateFavorites = *req.PrivateFavorites
 	}
 
+	if req.PreferredLanguage != nil {
+		user.PreferredLanguage = *req.PreferredLanguage
+	}
+
 	if err := h.userRepo.Update(user); err != nil {
 		app.Error(c, http.StatusInternalServerError, errcode.ErrorInternal)
 		return

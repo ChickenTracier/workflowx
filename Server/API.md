@@ -6,7 +6,48 @@ Swagger UI: `http://localhost:8080/swagger/index.html`
 
 ---
 
-## 认证
+## 通用说明
+
+### 响应格式
+
+成功:
+```json
+{ "code": 0, "message": "success", "data": { ... } }
+```
+
+分页:
+```json
+{ "code": 0, "data": { "list": [...], "total": 42, "page": 1, "page_size": 20, "total_pages": 3 } }
+```
+
+错误:
+```json
+{ "code": 40101, "message": "token expired" }
+```
+
+### 认证
+
+🔒 = 需要 `Authorization: Bearer <jwt>` Header
+🔓 = 可选 auth（有 token 返回更多字段如 is_liked，无 token 也可访问）
+无标记 = 公开
+
+### 错误码
+
+| Code | 说明 |
+|------|------|
+| 0 | 成功 |
+| 40000 | 参数无效 |
+| 40100 | 未认证 |
+| 40101 | Token 过期 |
+| 40102 | Token 无效 |
+| 40300 | 无权限 |
+| 40400 | 资源不存在 |
+| 40900 | 资源冲突 |
+| 50000 | 服务端错误 |
+
+---
+
+## 认证 Auth
 
 ### `POST /api/v1/auth/register`
 注册新用户（注册后自动发送验证码到邮箱）
@@ -62,10 +103,8 @@ Swagger UI: `http://localhost:8080/swagger/index.html`
 
 ---
 
-### `GET /api/v1/auth/me`
+### `GET /api/v1/auth/me` 🔒
 获取当前登录用户信息
-
-**Header**: `Authorization: Bearer <access_token>`
 
 **Response 200**:
 ```json
@@ -76,9 +115,11 @@ Swagger UI: `http://localhost:8080/swagger/index.html`
     "username": "test",
     "email": "test@example.com",
     "email_verified": true,
-    "avatar_url": "",
+    "avatar_url": "/avatars/1.png",
     "bio": "",
-    "role": "user"
+    "role": "user",
+    "private_favorites": false,
+    "preferred_language": "en"
   }
 }
 ```
@@ -115,7 +156,64 @@ Swagger UI: `http://localhost:8080/swagger/index.html`
 
 ---
 
-## 工作流
+### `PATCH /api/v1/auth/settings` 🔒
+更新用户设置
+
+**Body** (`application/json`):
+```json
+{
+  "private_favorites": true,
+  "preferred_language": "zh"
+}
+```
+
+字段均为可选。
+
+---
+
+### `POST /api/v1/auth/profile` 🔒
+更新用户名或头像（multipart form）
+
+**Form-data**:
+| Field | 说明 |
+|-------|------|
+| username | 新用户名（可选） |
+| avatar | 头像文件 jpg/png/webp（可选） |
+
+**Response 200**: `UserResponse`（见下方数据类型）
+
+---
+
+## 用户 Users
+
+### `GET /api/v1/users/:id`
+用户公开资料
+
+**Response 200**: `UserResponse`
+
+---
+
+### `GET /api/v1/users/:id/workflows`
+用户创建的工作流（公开）。分页。
+
+| Query | 类型 | 默认 |
+|-------|------|------|
+| page | int | 1 |
+| page_size | int | 20 |
+
+---
+
+### `GET /api/v1/users/:id/favorites`
+用户收藏（starred 工作流 + favorited Civitai 模型）。如 `private_favorites=true` 且非本人查看则返回空。
+
+| Query | 类型 | 默认 |
+|-------|------|------|
+| page | int | 1 |
+| page_size | int | 20 |
+
+---
+
+## 工作流 Workflows
 
 ### `GET /api/v1/workflows`
 工作流列表（公开）
@@ -128,26 +226,12 @@ Swagger UI: `http://localhost:8080/swagger/index.html`
 | search | string | - | 标题/描述搜索 |
 | sort | string | newest | newest / popular / liked |
 
-**Response 200**:
-```json
-{
-  "code": 0,
-  "data": {
-    "list": [],
-    "total": 0,
-    "page": 1,
-    "page_size": 20,
-    "total_pages": 0
-  }
-}
-```
+**Response 200**: 分页 `WorkflowResponse`
 
 ---
 
-### `POST /api/v1/workflows`
+### `POST /api/v1/workflows` 🔒
 创建工作流
-
-**Header**: `Authorization: Bearer <access_token>`
 
 **Body** (`application/json`):
 ```json
@@ -158,50 +242,63 @@ Swagger UI: `http://localhost:8080/swagger/index.html`
   "cover_url": "string",
   "category": "string",
   "tags": "string",
-  "is_public": true
+  "is_public": true,
+  "model_refs": [
+    {
+      "model_name": "string",
+      "model_type": "string",
+      "node_id": "string",
+      "civitai_model_id": 123,
+      "civitai_version_id": 456,
+      "download_url": "string",
+      "preview_url": "string"
+    }
+  ]
 }
 ```
 
----
-
-### `GET /api/v1/workflows/:id`
-工作流详情（含模型引用）
+`model_refs` 可选；如果提供则直接存储，否则从 `workflow_json` 自动解析。
 
 ---
 
-### `PUT /api/v1/workflows/:id`
+### `GET /api/v1/workflows/:id` 🔓
+工作流详情（含模型引用）。如果带 token 且已登录，返回 `is_liked` 和 `is_starred`。
+
+**Response 200**: `WorkflowResponse`（见下方数据类型）
+
+---
+
+### `PUT /api/v1/workflows/:id` 🔒
 更新工作流（仅作者）
 
-**Header**: `Authorization: Bearer <access_token>`
-
-Body 同 Create，字段均为可选，传空字符串不更新。
+字段同 Create，均为可选，传空字符串不更新。
 
 ---
 
-### `DELETE /api/v1/workflows/:id`
+### `DELETE /api/v1/workflows/:id` 🔒
 删除工作流（仅作者）
 
-**Header**: `Authorization: Bearer <access_token>`
+---
+
+## 社交 / 计数 Social
+
+以下操作均会自动更新 `workflows` 表的对应计数器。收藏/取消收藏时会检查是否已存在以避免计数漂移。
+
+### `POST /api/v1/workflows/:id/like` 🔒
+点赞。++ `like_count`
+
+### `DELETE /api/v1/workflows/:id/like` 🔒
+取消点赞。-- `like_count`（仅当赞存在时）
+
+### `POST /api/v1/workflows/:id/star` 🔒
+收藏。++ `star_count`
+
+### `DELETE /api/v1/workflows/:id/star` 🔒
+取消收藏。-- `star_count`（仅当收藏存在时）
 
 ---
 
-## 社交
-
-### `POST /api/v1/workflows/:id/like`
-点赞
-
-### `DELETE /api/v1/workflows/:id/like`
-取消点赞
-
-### `POST /api/v1/workflows/:id/star`
-收藏
-
-### `DELETE /api/v1/workflows/:id/star`
-取消收藏
-
----
-
-## 评论
+## 评论 Comments
 
 ### `GET /api/v1/workflows/:id/comments`
 评论列表
@@ -213,10 +310,8 @@ Body 同 Create，字段均为可选，传空字符串不更新。
 
 ---
 
-### `POST /api/v1/workflows/:id/comments`
-发表评论
-
-**Header**: `Authorization: Bearer <access_token>`
+### `POST /api/v1/workflows/:id/comments` 🔒
+发表评论。++ `comment_count`
 
 **Body** (`application/json`):
 ```json
@@ -228,17 +323,18 @@ Body 同 Create，字段均为可选，传空字符串不更新。
 
 ---
 
-### `DELETE /api/v1/workflows/:id/comments/:cid`
-删除评论（仅作者）
-
-**Header**: `Authorization: Bearer <access_token>`
+### `DELETE /api/v1/workflows/:id/comments/:cid` 🔒
+删除评论（仅作者）。-- `comment_count`（仅当行被实际删除时）
 
 ---
 
-## Civitai 模型
+## Civitai 模型 Models
 
 ### `GET /api/v1/models/search`
-搜索 Civitai 模型（API 代理）
+搜索 Civitai 模型
+
+浏览模式（无 `query`）：直接读本地 SQLite 索引（sub-5ms），无数据时回退到 Civitai API。
+搜索模式（有 `query`）：远程 Civitai + 本地 LIKE 并行查询，合并去重按 `downloadCount` 降序。
 
 | Query | 类型 | 说明 |
 |-------|------|------|
@@ -251,28 +347,55 @@ Body 同 Create，字段均为可选，传空字符串不更新。
 ---
 
 ### `GET /api/v1/models/:id`
-获取 Civitai 模型详情
+Civitai 模型详情
 
 ---
 
 ### `GET /api/v1/models/versions/:id`
-获取 Civitai 模型版本详情
+Civitai 模型版本详情
 
 ---
 
-### `GET /api/v1/models/download/:versionId`
-获取模型下载链接（302 重定向到实际下载地址）
+### `GET /api/v1/models/download-url?url=<encoded_url>` 🔒
+解析 Civitai 文件下载链接。接受文件级别的 `downloadUrl`（如含 `?type=VAE&format=SafeTensor`）。
 
-服务端持 API Key 请求 Civitai 下载接口，获取最终下载 URL 后 302 跳转。
+服务端用自身 API Key 请求 Civitai 下载接口，获取最终 CDN URL 后返回。
+
+| Query | 类型 | 说明 |
+|-------|------|------|
+| url | string | Civitai 文件 downloadUrl（必填，需 URL 编码） |
+| type | string | `json`（默认，返回 JSON）或 `redirect`（302 跳转） |
 
 ---
 
-## 上传
+### `POST /api/v1/models/:id/star` 🔒
+收藏 Civitai 模型（写入 `civitai_favorites` 表，在个人主页收藏中显示）
 
-### `POST /api/v1/upload`
+### `DELETE /api/v1/models/:id/star` 🔒
+取消收藏
+
+### `GET /api/v1/models/:id/starred` 🔒
+查询是否已收藏。返回 `{ "starred": true }`
+
+---
+
+## 图片代理 Images
+
+### `GET /api/v1/images/civitai?url=<encoded_url>`
+代理并缓存 Civitai 图片。首次请求下载后存于 `image_cache_dir`（MD5 文件名），后续直接返回本地文件。
+
+响应头：`Cache-Control: public, max-age=86400`
+
+| Query | 类型 | 说明 |
+|-------|------|------|
+| url | string | Civitai 图片完整 URL（必填，需 URL 编码） |
+
+---
+
+## 上传 Upload
+
+### `POST /api/v1/upload` 🔒
 文件上传
-
-**Header**: `Authorization: Bearer <access_token>`
 
 **Form-data**:
 | Field | 说明 |
@@ -293,16 +416,66 @@ Body 同 Create，字段均为可选，传空字符串不更新。
 
 ---
 
-## 错误码
+## 数据类型
 
-| Code | 说明 |
-|------|------|
-| 0 | 成功 |
-| 40000 | 参数无效 |
-| 40100 | 未认证 |
-| 40101 | Token 过期 |
-| 40300 | 无权限 |
-| 40400 | 资源不存在 |
-| 40900 | 资源冲突 |
-| 50000 | 服务端错误 |
-| 50001 | 数据库错误 |
+### UserResponse
+```json
+{
+  "id": 1,
+  "username": "test",
+  "email": "test@example.com",
+  "email_verified": true,
+  "avatar_url": "/avatars/1.png",
+  "bio": "",
+  "role": "user",
+  "private_favorites": false,
+  "preferred_language": "en"
+}
+```
+
+### WorkflowResponse
+```json
+{
+  "id": 1,
+  "user": { ... },
+  "title": "My Workflow",
+  "description": "...",
+  "workflow_json": "...",
+  "cover_url": "/uploads/1_xxx.png",
+  "category": "text-to-image",
+  "tags": "sd, lora",
+  "is_public": true,
+  "view_count": 42,
+  "like_count": 5,
+  "star_count": 3,
+  "comment_count": 7,
+  "is_liked": false,
+  "is_starred": true,
+  "model_refs": [
+    {
+      "id": 1,
+      "civitai_model_id": 123,
+      "civitai_version_id": 456,
+      "model_name": "Animagine XL 4.0",
+      "model_type": "Checkpoint",
+      "download_url": "https://civitai.com/models/123",
+      "preview_url": "https://image.civitai.com/...",
+      "node_id": "3"
+    }
+  ],
+  "created_at": "2026-01-01T00:00:00Z",
+  "updated_at": "2026-01-01T00:00:00Z"
+}
+```
+
+### CommentResponse
+```json
+{
+  "id": 1,
+  "user": { "id": 1, "username": "test", ... },
+  "content": "Nice workflow!",
+  "parent_id": null,
+  "created_at": "2026-01-01T00:00:00Z"
+}
+```
+

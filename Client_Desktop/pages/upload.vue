@@ -1,12 +1,12 @@
 <template>
   <div class="max-w-2xl mx-auto mt-12">
-    <h1 class="text-2xl font-bold text-center mb-2">Upload Workflow</h1>
-    <p class="text-sm text-gray-400 text-center mb-8">Share your ComfyUI workflow with model links</p>
+    <h1 class="text-2xl font-bold text-center mb-2">{{ t('upload.title') }}</h1>
+    <p class="text-sm text-gray-400 text-center mb-8">{{ t('upload.subtitle') }}</p>
 
     <form @submit.prevent="handleSubmit" class="space-y-5">
       <!-- JSON Upload -->
       <div>
-        <label class="block text-sm text-gray-400 mb-1">Workflow JSON *</label>
+          <label class="block text-sm text-gray-400 mb-1">{{ t('upload.jsonLabel') }}</label>
         <div
           class="border-2 border-dashed rounded-xl p-8 text-center transition-colors cursor-pointer"
           :class="jsonDrag ? 'border-purple-500 bg-purple-600/5' : jsonFile ? 'border-green-700 bg-green-900/10' : 'border-gray-700 hover:border-gray-500'"
@@ -19,17 +19,17 @@
           <template v-if="jsonFile">
             <p class="text-green-400 text-sm">{{ jsonFile.name }}</p>
             <p class="text-gray-500 text-xs mt-1">{{ (jsonFile.size / 1024).toFixed(1) }} KB</p>
-            <button type="button" @click.stop="clearJson" class="mt-2 text-xs text-red-400 hover:text-red-300">Remove</button>
+            <button type="button" @click.stop="clearJson" class="mt-2 text-xs text-red-400 hover:text-red-300">{{ t('upload.remove') }}</button>
           </template>
           <template v-else>
-            <p class="text-gray-400 text-sm">Drop a .json file here or click to browse</p>
+            <p class="text-gray-400 text-sm">{{ t('upload.jsonHint') }}</p>
           </template>
         </div>
       </div>
 
       <!-- Detected Models -->
       <div v-if="detectedModels.length > 0">
-        <label class="block text-sm text-gray-400 mb-2">Detected Models ({{ detectedModels.length }})</label>
+        <label class="block text-sm text-gray-400 mb-2">{{ t('upload.detectedModels') }} ({{ detectedModels.length }})</label>
         <div class="space-y-2">
           <div v-for="(m, i) in detectedModels" :key="i" class="p-3 rounded-lg bg-gray-900 border border-gray-800">
             <div class="flex items-center gap-2 mb-2">
@@ -44,9 +44,9 @@
                 @keyup.enter="searchModel(i)"
                 type="text"
                 class="w-full pl-3 pr-16 py-2 text-xs rounded-lg bg-gray-800 border border-gray-700 text-white placeholder-gray-500 focus:outline-none focus:border-purple-600 transition-colors"
-                :placeholder="'Search Civitai for ' + m.modelType + '...'"
+                :placeholder="t('upload.searchPlaceholder').replace('{type}', m.modelType)"
               />
-              <button type="button" @click="searchModel(i)" class="absolute right-1 top-1/2 -translate-y-1/2 px-2 py-1 text-xs rounded bg-purple-600 text-white hover:bg-purple-500 transition-colors">Search</button>
+              <button type="button" @click="searchModel(i)" class="absolute right-1 top-1/2 -translate-y-1/2 px-2 py-1 text-xs rounded bg-purple-600 text-white hover:bg-purple-500 transition-colors">{{ t('upload.search') }}</button>
             </div>
             <!-- Search results -->
             <div v-if="m.searchResults && m.searchResults.length > 0" class="mt-2 space-y-1 max-h-40 overflow-y-auto">
@@ -65,38 +65,38 @@
                 <span v-if="m.selectedModel?.id === result.id" class="text-green-400">✓</span>
               </div>
             </div>
-            <div v-if="m.searching" class="mt-2 text-xs text-gray-500">Searching...</div>
+            <div v-if="m.searching" class="mt-2 text-xs text-gray-500">{{ t('upload.searching') }}</div>
           </div>
         </div>
       </div>
 
       <!-- Title -->
       <div>
-        <label class="block text-sm text-gray-400 mb-1">Title *</label>
-        <input v-model="title" type="text" required maxlength="256" class="w-full px-4 py-3 rounded-xl bg-gray-900 border border-gray-800 text-white placeholder-gray-500 focus:outline-none focus:border-purple-600 transition-colors" placeholder="My awesome workflow" />
+        <label class="block text-sm text-gray-400 mb-1">{{ t('upload.titleLabel') }}</label>
+        <input v-model="title" type="text" required maxlength="256" class="w-full px-4 py-3 rounded-xl bg-gray-900 border border-gray-800 text-white placeholder-gray-500 focus:outline-none focus:border-purple-600 transition-colors" :placeholder="t('upload.titlePlaceholder')" />
       </div>
 
       <!-- Description -->
       <div>
-        <label class="block text-sm text-gray-400 mb-1">Description</label>
-        <textarea v-model="description" rows="3" maxlength="5000" class="w-full px-4 py-3 rounded-xl bg-gray-900 border border-gray-800 text-white placeholder-gray-500 focus:outline-none focus:border-purple-600 transition-colors resize-none" placeholder="Describe your workflow..."></textarea>
+        <label class="block text-sm text-gray-400 mb-1">{{ t('upload.descLabel') }}</label>
+        <textarea v-model="description" rows="3" maxlength="5000" class="w-full px-4 py-3 rounded-xl bg-gray-900 border border-gray-800 text-white placeholder-gray-500 focus:outline-none focus:border-purple-600 transition-colors resize-none" :placeholder="t('upload.descPlaceholder')"></textarea>
       </div>
 
       <!-- Category + Tags -->
       <div class="grid grid-cols-2 gap-4">
         <div>
-          <label class="block text-sm text-gray-400 mb-1">Category</label>
-          <input v-model="category" type="text" maxlength="64" class="w-full px-4 py-3 rounded-xl bg-gray-900 border border-gray-800 text-white placeholder-gray-500 focus:outline-none focus:border-purple-600 transition-colors" placeholder="e.g. text-to-image" />
+          <label class="block text-sm text-gray-400 mb-1">{{ t('upload.categoryLabel') }}</label>
+          <input v-model="category" type="text" maxlength="64" class="w-full px-4 py-3 rounded-xl bg-gray-900 border border-gray-800 text-white placeholder-gray-500 focus:outline-none focus:border-purple-600 transition-colors" :placeholder="t('upload.categoryPlaceholder')" />
         </div>
         <div>
-          <label class="block text-sm text-gray-400 mb-1">Tags (comma-separated)</label>
-          <input v-model="tags" type="text" class="w-full px-4 py-3 rounded-xl bg-gray-900 border border-gray-800 text-white placeholder-gray-500 focus:outline-none focus:border-purple-600 transition-colors" placeholder="sd, lora" />
+          <label class="block text-sm text-gray-400 mb-1">{{ t('upload.tagsLabel') }}</label>
+          <input v-model="tags" type="text" class="w-full px-4 py-3 rounded-xl bg-gray-900 border border-gray-800 text-white placeholder-gray-500 focus:outline-none focus:border-purple-600 transition-colors" :placeholder="t('upload.tagsPlaceholder')" />
         </div>
       </div>
 
       <!-- Cover Image -->
       <div>
-        <label class="block text-sm text-gray-400 mb-1">Cover Image</label>
+        <label class="block text-sm text-gray-400 mb-1">{{ t('upload.coverLabel') }}</label>
         <div
           class="border-2 border-dashed rounded-xl p-8 text-center transition-colors cursor-pointer"
           :class="imgDrag ? 'border-purple-500 bg-purple-600/5' : coverFile ? 'border-green-700 bg-green-900/10' : 'border-gray-700 hover:border-gray-500'"
@@ -109,18 +109,18 @@
           <template v-if="coverPreview">
             <img :src="coverPreview" class="max-h-32 mx-auto rounded-lg mb-2" />
             <p class="text-green-400 text-sm">{{ coverFile?.name }}</p>
-            <button type="button" @click.stop="clearCover" class="mt-2 text-xs text-red-400 hover:text-red-300">Remove</button>
+            <button type="button" @click.stop="clearCover" class="mt-2 text-xs text-red-400 hover:text-red-300">{{ t('upload.remove') }}</button>
           </template>
           <template v-else>
-            <p class="text-gray-400 text-sm">Drop an image here or click to browse</p>
-            <p class="text-gray-600 text-xs mt-1">.jpg .jpeg .png .webp</p>
+            <p class="text-gray-400 text-sm">{{ t('upload.coverHint') }}</p>
+            <p class="text-gray-600 text-xs mt-1">{{ t('upload.coverFormats') }}</p>
           </template>
         </div>
       </div>
 
       <div class="flex items-center gap-3">
         <input v-model="isPublic" type="checkbox" id="public" class="w-4 h-4 rounded accent-purple-600" />
-        <label for="public" class="text-sm text-gray-400">Make workflow public</label>
+        <label for="public" class="text-sm text-gray-400">{{ t('upload.publicLabel') }}</label>
       </div>
 
       <p v-if="error" class="text-red-400 text-sm">{{ error }}</p>
@@ -129,13 +129,14 @@
       <button type="submit" :disabled="uploading || !jsonFile || !title"
         class="w-full py-3 rounded-xl bg-purple-600 text-white hover:bg-purple-500 disabled:opacity-50 transition-colors flex items-center justify-center gap-2">
         <span v-if="uploading" class="inline-block w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
-        {{ uploading ? 'Uploading...' : 'Upload Workflow' }}
+        {{ uploading ? t('upload.uploading') : t('upload.submit') }}
       </button>
     </form>
   </div>
 </template>
 
 <script setup lang="ts">
+const { t } = useLocale()
 const api = useAPI()
 const imageProxy = useImageProxy()
 const router = useRouter()
@@ -312,7 +313,7 @@ async function handleSubmit() {
       const form = new FormData()
       form.append('file', coverFile.value)
       const uploadRes = await api.upload('/upload', form)
-      if (uploadRes.code !== 0) throw new Error(uploadRes.message || 'Image upload failed')
+      if (uploadRes.code !== 0) throw new Error(uploadRes.message || t('errors.imageUploadFailed'))
       coverURL = uploadRes.data.url
     }
 
@@ -338,12 +339,12 @@ async function handleSubmit() {
     })
 
     if (res.code === 0) {
-      success.value = 'Workflow uploaded!'
+      success.value = t('upload.uploaded')
       setTimeout(() => navigateTo(`/workflows/${res.data.id}`), 1500)
     } else {
-      error.value = res.message || 'Upload failed'
+      error.value = res.message || t('errors.uploadFailed')
     }
-  } catch (e: any) { error.value = e.message || 'Network error' }
+  } catch (e: any) { error.value = e.message || t('errors.networkError') }
   finally { uploading.value = false }
 }
 </script>

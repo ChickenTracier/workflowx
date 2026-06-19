@@ -8,6 +8,8 @@
 </template>
 
 <script setup lang="ts">
+const { initLocale } = useLocale()
+initLocale()
 useHead({
   title: 'WF - ComfyUI Workflow Sharing',
 })

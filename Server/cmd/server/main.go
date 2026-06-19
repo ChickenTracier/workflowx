@@ -57,7 +57,7 @@ func main() {
 		log.Printf("warning: failed to init cache db: %v (cache disabled)", err)
 	}
 
-	r := router.Setup(cfg, db, cacheDB)
+	r := router.Setup(cfg, db, cacheDB, configPath)
 
 	log.Printf("server starting on %s", cfg.Server.Addr())
 	if err := r.Run(cfg.Server.Addr()); err != nil {

@@ -4,7 +4,7 @@
       <img
         v-if="imageUrl"
         :src="imageUrl"
-        :alt="item.title || item.name || 'Preview'"
+        :alt="item.title || item.name || t('models.preview')"
         loading="lazy"
         class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
       />
@@ -12,7 +12,7 @@
         🎨
       </div>
       <span class="absolute top-2 right-2 px-2 py-0.5 text-xs rounded-full bg-black/60 text-gray-300">
-        {{ item.type || item.category || 'Unknown' }}
+        {{ item.type || item.category || t('models.unknown') }}
       </span>
       <span v-if="downloads > 0" class="absolute bottom-2 right-2 px-2 py-0.5 text-xs rounded-full bg-black/60 text-gray-300">
         ↓{{ formatNum(downloads) }}
@@ -21,14 +21,16 @@
 
     <div class="p-4">
       <h3 class="font-semibold text-white truncate mb-1" :title="item.title || item.name">
-        {{ item.title || item.name || 'Untitled' }}
+        {{ item.title || item.name || t('models.unknown') }}
       </h3>
-      <p class="text-sm text-gray-400 line-clamp-2">{{ description || 'No description' }}</p>
+      <p class="text-sm text-gray-400 line-clamp-2">{{ description || t('models.noDesc') }}</p>
     </div>
   </NuxtLink>
 </template>
 
 <script setup lang="ts">
+const { t } = useLocale()
+
 const props = defineProps<{
   item: any
   detailLink?: string
@@ -43,6 +45,13 @@ const imageUrl = computed(() => {
     if (typeof url === 'string' && url.trim()) {
       return imageProxy.proxyUrl(url)
     }
+  }
+  if (props.item.cover_url) {
+    const u = props.item.cover_url
+    if (u.startsWith('http')) return imageProxy.proxyUrl(u)
+    const config = useRuntimeConfig()
+    const serverBase = config.public.apiBase.replace(/\/api\/v1$/, '')
+    return serverBase + '/' + u.replace(/^\//, '')
   }
   return null
 })

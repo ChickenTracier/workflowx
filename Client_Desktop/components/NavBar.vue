@@ -1,8 +1,8 @@
 <template>
   <nav class="flex items-center justify-between h-16 px-4 border-b border-gray-800 bg-gray-950/80 backdrop-blur sticky top-0 z-50 gap-4">
     <div class="flex items-center gap-8">
-      <NuxtLink to="/" class="text-xl font-bold text-white hover:text-purple-400 transition-colors shrink-0">
-        WF
+      <NuxtLink to="/" class="flex items-center shrink-0">
+        <img src="/favicon.png" alt="WF" class="h-10 w-10" />
       </NuxtLink>
       <div class="hidden sm:flex gap-4">
         <NuxtLink to="/models" class="text-sm text-gray-300 hover:text-white transition-colors">

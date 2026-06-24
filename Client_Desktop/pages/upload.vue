@@ -123,9 +123,6 @@
         <label for="public" class="text-sm text-gray-400">{{ t('upload.publicLabel') }}</label>
       </div>
 
-      <p v-if="error" class="text-red-400 text-sm">{{ error }}</p>
-      <p v-if="success" class="text-green-400 text-sm">{{ success }}</p>
-
       <button type="submit" :disabled="uploading || !jsonFile || !title"
         class="w-full py-3 rounded-xl bg-purple-600 text-white hover:bg-purple-500 disabled:opacity-50 transition-colors flex items-center justify-center gap-2">
         <span v-if="uploading" class="inline-block w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
@@ -139,6 +136,7 @@
 const { t } = useLocale()
 const api = useAPI()
 const imageProxy = useImageProxy()
+const toast = useToast()
 const router = useRouter()
 
 const jsonFile = ref<File | null>(null)
@@ -339,12 +337,12 @@ async function handleSubmit() {
     })
 
     if (res.code === 0) {
-      success.value = t('upload.uploaded')
+      toast.success(t('upload.uploaded'))
       setTimeout(() => navigateTo(`/workflows/${res.data.id}`), 1500)
     } else {
-      error.value = res.message || t('errors.uploadFailed')
+      toast.error(res.message || t('errors.uploadFailed'), res.code)
     }
-  } catch (e: any) { error.value = e.message || t('errors.networkError') }
+  } catch (e: any) { toast.error(e.message || t('errors.networkError')) }
   finally { uploading.value = false }
 }
 </script>

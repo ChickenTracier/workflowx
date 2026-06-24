@@ -2,6 +2,8 @@ package handler
 
 import (
 	"errors"
+	"fmt"
+	"log"
 	"net/http"
 
 	"wf-server/internal/dto"
@@ -16,12 +18,13 @@ import (
 )
 
 type AuthHandler struct {
-	authService *service.AuthService
-	userRepo    *repository.UserRepo
+	authService  *service.AuthService
+	userRepo     *repository.UserRepo
+	altchaService *service.AltchaService
 }
 
-func NewAuthHandler(authService *service.AuthService, userRepo *repository.UserRepo) *AuthHandler {
-	return &AuthHandler{authService: authService, userRepo: userRepo}
+func NewAuthHandler(authService *service.AuthService, userRepo *repository.UserRepo, altchaService *service.AltchaService) *AuthHandler {
+	return &AuthHandler{authService: authService, userRepo: userRepo, altchaService: altchaService}
 }
 
 // Register godoc
@@ -39,6 +42,10 @@ func (h *AuthHandler) Register(c *gin.Context) {
 	var req dto.RegisterRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		app.Error(c, http.StatusBadRequest, errcode.ErrorParamInvalid, err.Error())
+		return
+	}
+
+	if err := h.checkAltcha(c, req.AltchaPayload); err != nil {
 		return
 	}
 
@@ -70,6 +77,10 @@ func (h *AuthHandler) Login(c *gin.Context) {
 	var req dto.LoginRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		app.Error(c, http.StatusBadRequest, errcode.ErrorParamInvalid, err.Error())
+		return
+	}
+
+	if err := h.checkAltcha(c, req.AltchaPayload); err != nil {
 		return
 	}
 
@@ -158,3 +169,42 @@ func (h *AuthHandler) UpdateSettings(c *gin.Context) {
 
 	app.Success(c, dto.ToUserResponse(user))
 }
+
+func (h *AuthHandler) checkAltcha(c *gin.Context, payload string) error {
+	log.Printf("[altcha] check — enabled=%t, payloadLen=%d", h.altchaService.Enabled(), len(payload))
+	if !h.altchaService.Enabled() {
+		return nil
+	}
+	if payload == "" {
+		log.Printf("[altcha] check — empty payload, rejecting")
+		app.Error(c, http.StatusBadRequest, errcode.ErrorParamInvalid, "altcha payload required")
+		return fmt.Errorf("missing payload")
+	}
+	ok, err := h.altchaService.VerifySolution(payload)
+	if err != nil || !ok {
+		log.Printf("[altcha] check — verify failed: ok=%t, err=%v", ok, err)
+		app.Error(c, http.StatusForbidden, errcode.ErrorForbidden, "altcha verification failed")
+		return fmt.Errorf("altcha failed")
+	}
+	log.Printf("[altcha] check — passed")
+	return nil
+}
+
+func (h *AuthHandler) AltchaStatus(c *gin.Context) {
+	app.Success(c, gin.H{"enabled": h.altchaService.Enabled()})
+}
+
+func (h *AuthHandler) AltchaChallenge(c *gin.Context) {
+	if !h.altchaService.Enabled() {
+		app.Success(c, gin.H{"enabled": false})
+		return
+	}
+	challenge, err := h.altchaService.CreateChallenge()
+	if err != nil {
+		app.Error(c, http.StatusInternalServerError, errcode.ErrorInternal)
+		return
+	}
+	c.Data(http.StatusOK, "application/json", []byte(challenge))
+}
+
+func (h *AuthHandler) TurnstileConfig(c *gin.Context) {}

@@ -1,5 +1,53 @@
 # Changelog
 
+## v0.6.1 — Security: 404 Redirect, PID Lock, Error Code Display
+
+### Server
+
+#### Security
+- **`security.redirect_enabled` + `redirect_url`**: all unmatched routes → 301 redirect to target URL
+- **PID lock**: `server.pid` prevents duplicate process; `processExists()` stale PID detection (Linux signal 0)
+- **Self-restart**: `auto_restart: true` → `exec.Command` fork new process; `false` → `os.Exit(0)`
+
+#### Error Message Sanitization
+- **Civitai errors masked**: `civitai request failed` / `upstream returned` / `fetch image failed` → user sees `Internal error`
+- **Server error translation**: 25+ server messages mapped via `serverErrors` locale table
+
+### Client
+- **`useToast.error(msg, code?)`**: displays `translated message [code]` (e.g. `凭据无效 [40100]`)
+- **`useAPI.ts`**: `onResponseError` extracts `{code, message}` from server JSON — no more raw `[POST] [URL] 401`
+
+## v0.6.0 — ALTCHA, Toast System, Image Proxy Security
+
+### Server
+
+#### ALTCHA (Turnstile Replacement)
+- **Turnstile removed**: Cloudflare Turnstile completely replaced with self-hosted ALTCHA v3
+- `config/config.go`: `AltchaConfig{Enabled, HMACSecret, Cost}` replaces TurnstileConfig
+- `service/altcha.go` — `CreateChallenge()` + `VerifySolution()` using `altcha-lib-go/v2` (PBKDF2/SHA-256, base64 payload)
+- `handler/auth.go` — `checkAltcha` validates ALTCHA payload on login/register; `AltchaStatus` + `AltchaChallenge` endpoints
+- `GET /auth/altcha-status` / `GET /auth/altcha-challenge`
+- **Zero external API calls** — pure local HMAC verification, no Cloudflare dependency
+
+#### Image Proxy Security
+- `uuid`+`fileid` params, internal URL reconstruction; old `?url=` cache-only mode
+
+#### Build
+- **Swagger**: `make build DOCS=1` via `-tags noswagger` build constraint; `go run` swag
+
+### Client
+
+#### ALTCHA Widget
+- `npm install altcha` — v3 via `import 'altcha'`, checkbox + dark `business` theme
+- `nuxt.config.ts`: `compilerOptions.isCustomElement`
+
+#### Toast System
+- `composables/useToast.ts` — global top-right notifications, green ✓/red ✗, URL sanitization, 5s auto-dismiss
+- 12 pages converted from inline error to toast
+
+#### UI
+- **Favicon**: `favicon.ico` + `favicon.png` replaces "WF" NavBar text
+
 ## v0.5.5 — Config Reload, User Profiles, i18n, Bug Fixes
 
 ### Server

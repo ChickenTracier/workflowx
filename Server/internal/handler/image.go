@@ -67,42 +67,50 @@ func (h *ImageHandler) ReloadProxyURL(proxyURL string, enableProxy bool) {
 }
 
 func (h *ImageHandler) ProxyCivitai(c *gin.Context) {
-	rawURL := c.Query("url")
-	if rawURL == "" {
-		app.Error(c, http.StatusBadRequest, errcode.ErrorParamInvalid, "missing url parameter")
+	imgUUID := c.Query("uuid")
+	fileID := c.Query("fileid")
+
+	if imgUUID != "" && fileID != "" {
+		rawURL := "https://image.civitai.com/" + imgUUID + "/original=true/" + fileID
+		h.serveOrFetch(c, rawURL, true)
 		return
 	}
 
-	if !strings.HasPrefix(rawURL, "http") {
-		rawQS := c.Request.URL.RawQuery
-		if idx := strings.Index(rawQS, "url="); idx != -1 {
-			decoded, err := url.QueryUnescape(rawQS[idx+4:])
-			if err == nil {
-				rawURL = decoded
+	rawURL := c.Query("url")
+	if rawURL != "" {
+		if !strings.HasPrefix(rawURL, "http") {
+			rawQS := c.Request.URL.RawQuery
+			if idx := strings.Index(rawQS, "url="); idx != -1 {
+				decoded, err := url.QueryUnescape(rawQS[idx+4:])
+				if err == nil {
+					rawURL = decoded
+				}
 			}
 		}
+		h.serveOrFetch(c, rawURL, false)
+		return
 	}
 
+	app.Error(c, http.StatusBadRequest, errcode.ErrorParamInvalid, "missing uuid+fileid or url parameter")
+}
+
+func (h *ImageHandler) serveOrFetch(c *gin.Context, rawURL string, allowFetch bool) {
 	cacheKey := fmt.Sprintf("%x", md5.Sum([]byte(rawURL)))
-
-	ext := ".jpg"
-	cleanURL := strings.SplitN(rawURL, "?", 2)[0]
-	if idx := strings.LastIndex(cleanURL, "."); idx != -1 {
-		e := strings.ToLower(cleanURL[idx:])
-		if e == ".png" || e == ".webp" || e == ".jpeg" || e == ".jpg" || e == ".gif" {
-			ext = e
-		}
-	}
-	cachePath := filepath.Join(h.cacheDir, cacheKey+ext)
+	cachePath := h.cachePath(cacheKey, rawURL)
 
 	if h.enableCache {
 		if _, err := os.Stat(cachePath); err == nil {
-			contentType := contentTypeForExt(ext)
-			c.Header("Content-Type", contentType)
+			ext := filepath.Ext(cachePath)
+			c.Header("Content-Type", contentTypeForExt(ext))
 			c.Header("Cache-Control", "public, max-age=86400")
 			c.File(cachePath)
 			return
 		}
+	}
+
+	if !allowFetch {
+		app.Error(c, http.StatusNotFound, errcode.ErrorNotFound, "image not cached")
+		return
 	}
 
 	req, err := http.NewRequest("GET", rawURL, nil)
@@ -142,18 +150,32 @@ func (h *ImageHandler) ProxyCivitai(c *gin.Context) {
 				os.Remove(tmpPath)
 			} else {
 				f.Close()
-				os.Rename(tmpPath, cachePath)
+				if err := os.Rename(tmpPath, cachePath); err != nil {
+					os.Remove(tmpPath)
+				}
 			}
 		}
 	}
 
 	contentType := resp.Header.Get("Content-Type")
 	if contentType == "" {
-		contentType = contentTypeForExt(ext)
+		contentType = contentTypeForExt(filepath.Ext(cachePath))
 	}
 	c.Header("Content-Type", contentType)
 	c.Header("Cache-Control", "public, max-age=86400")
 	c.Data(http.StatusOK, contentType, body)
+}
+
+func (h *ImageHandler) cachePath(key, rawURL string) string {
+	ext := ".jpg"
+	cleanURL := strings.SplitN(rawURL, "?", 2)[0]
+	if idx := strings.LastIndex(cleanURL, "."); idx != -1 {
+		e := strings.ToLower(cleanURL[idx:])
+		if e == ".png" || e == ".webp" || e == ".jpeg" || e == ".jpg" || e == ".gif" {
+			ext = e
+		}
+	}
+	return filepath.Join(h.cacheDir, key+ext)
 }
 
 func contentTypeForExt(ext string) string {

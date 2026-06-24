@@ -9,18 +9,21 @@ import (
 )
 
 type Config struct {
-	Server  ServerConfig  `mapstructure:"server"`
-	DB      DBConfig      `mapstructure:"db"`
-	JWT     JWTConfig     `mapstructure:"jwt"`
-	Civitai CivitaiConfig `mapstructure:"civitai"`
-	Upload  UploadConfig  `mapstructure:"upload"`
-	SMTP    SMTPConfig    `mapstructure:"smtp"`
+	Server    ServerConfig    `mapstructure:"server"`
+	DB        DBConfig        `mapstructure:"db"`
+	JWT       JWTConfig       `mapstructure:"jwt"`
+	Civitai   CivitaiConfig   `mapstructure:"civitai"`
+	Upload    UploadConfig    `mapstructure:"upload"`
+	SMTP      SMTPConfig      `mapstructure:"smtp"`
+	Altcha    AltchaConfig    `mapstructure:"altcha"`
+	Security  SecurityConfig  `mapstructure:"security"`
 }
 
 type ServerConfig struct {
-	Host string `mapstructure:"host"`
-	Port int    `mapstructure:"port"`
-	Mode string `mapstructure:"mode"`
+	Host        string `mapstructure:"host"`
+	Port        int    `mapstructure:"port"`
+	Mode        string `mapstructure:"mode"`
+	AutoRestart bool   `mapstructure:"auto_restart"`
 }
 
 func (s ServerConfig) Addr() string {
@@ -78,6 +81,17 @@ type SMTPConfig struct {
 	From     string `mapstructure:"from"`
 	FromName string `mapstructure:"from_name"`
 	SiteURL  string `mapstructure:"site_url"`
+}
+
+type AltchaConfig struct {
+	Enabled     bool   `mapstructure:"enabled"`
+	HMACSecret  string `mapstructure:"hmac_secret"`
+	Cost        int    `mapstructure:"cost"`
+}
+
+type SecurityConfig struct {
+	RedirectEnabled bool   `mapstructure:"redirect_enabled"`
+	RedirectURL     string `mapstructure:"redirect_url"`
 }
 
 func Load(path string) (*Config, error) {

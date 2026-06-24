@@ -2,7 +2,7 @@
   <div class="max-w-md mx-auto mt-20">
     <h1 class="text-2xl font-bold text-center mb-8">{{ t('auth.login') }}</h1>
 
-    <form @submit.prevent="handleLogin" class="space-y-4">
+    <form ref="formRef" @submit.prevent="handleLogin" class="space-y-4">
       <div>
         <label class="block text-sm text-gray-400 mb-1">{{ t('auth.username') }}</label>
         <input
@@ -25,7 +25,18 @@
         />
       </div>
 
-      <p v-if="error" class="text-red-400 text-sm">{{ error }}</p>
+      <div v-if="altchaEnabled" style="color-scheme: dark">
+        <altcha-widget
+          style="	--altcha-border-radius: 6px; --altcha-border-width: 0; --altcha-checkbox-border-width: 1.5px; --altcha-color-base: light-dark(oklch(95.099% 0.00637 255.746), oklch(32.438% 0.02298 264.201)); --altcha-color-base-content: light-dark (oklch(32.438% 0.02298 264.201), oklch(95.099% 0.00637 255.746)
+	); --altcha-input-background-color: light-dark(oklch(100% 0.00011 271.152),oklch(25.197% 0.00003 271.152));"
+          auto="off"
+          display="standard"
+          configuration='{"hideLogo": true, "validationMessage": "Do not interrupt the bot"}'
+          ref="altchaRef"
+          type="checkbox"
+          workers="4"
+        ></altcha-widget>
+      </div>
 
       <button
         type="submit"
@@ -44,32 +55,68 @@
 </template>
 
 <script setup lang="ts">
+import 'altcha'
+import type { WidgetAttributes } from 'altcha/types'
+import type { DefineComponent } from 'vue'
+
+declare module 'vue' {
+  interface GlobalComponents {
+    'altcha-widget': DefineComponent<WidgetAttributes>
+  }
+}
+
 const { t } = useLocale()
 const route = useRoute()
 const api = useAPI()
+const toast = useToast()
+const config = useRuntimeConfig()
 const username = ref('')
 const password = ref('')
-const error = ref('')
 const loading = ref(false)
+const altchaEnabled = ref(false)
+const altchaRef = ref<any>(null)
+const formRef = ref<HTMLFormElement | null>(null)
+
+const altchaChallengeUrl = computed(() => `${config.public.apiBase}/auth/altcha-challenge`)
+
+async function initAltcha() {
+  let enabled = false
+  try {
+    const res = await api.getAltchaEnabled()
+    enabled = (res.code === 0 && res.data?.enabled)
+  } catch { /* ignore */ }
+  if (!enabled) return
+
+  await customElements.whenDefined('altcha-widget')
+  altchaEnabled.value = true
+  await nextTick()
+  altchaRef.value?.configure({ theme: 'business' })
+  altchaRef.value?.setAttribute('challenge', altchaChallengeUrl.value)
+}
 
 async function handleLogin() {
-  error.value = ''
   loading.value = true
-
   try {
-    const res = await api.login(username.value, password.value)
+    let altchaPayload = ''
+    if (altchaEnabled.value && formRef.value) {
+      const input = formRef.value.querySelector<HTMLInputElement>('input[name="altcha"]')
+      altchaPayload = input?.value || ''
+    }
+    const res = await api.login(username.value, password.value, altchaPayload)
     if (res.code === 0) {
       const tokenCookie = useCookie('token', { maxAge: 86400 })
       tokenCookie.value = res.data.access_token
       const redirect = route.query.redirect as string
       navigateTo(redirect || '/')
     } else {
-      error.value = res.message || t('errors.loginFailed')
+      toast.error(res.message || t('errors.loginFailed'), res.code)
     }
   } catch (e: any) {
-    error.value = e.message || t('errors.networkError')
+    toast.error(e.message || t('errors.networkError'))
   } finally {
     loading.value = false
   }
 }
+
+onMounted(initAltcha)
 </script>

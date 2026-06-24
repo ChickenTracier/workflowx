@@ -2,6 +2,7 @@ server:
   host: ""
   port: 8080
   mode: debug
+  auto_restart: false
 
 db:
   host: localhost
@@ -47,3 +48,12 @@ smtp:
   password: ""
   from: ""
   from_name: "WF Server"
+
+altcha:
+  enabled: false
+  hmac_secret: ""
+  cost: 5000
+
+security:
+  redirect_enabled: false
+  redirect_url: ""

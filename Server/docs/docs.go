@@ -214,6 +214,103 @@ const docTemplate = `{
                 }
             }
         },
+        "/auth/settings": {
+            "patch": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Update current user settings (private_favorites)",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "auth"
+                ],
+                "summary": "Update user settings",
+                "parameters": [
+                    {
+                        "description": "Settings",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/wf-server_internal_dto.UpdateSettingsRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/wf-server_pkg_app.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/wf-server_internal_dto.UserResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/wf-server_pkg_app.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/auth/verify-code": {
+            "post": {
+                "description": "Verify user email using just the 6-digit code (email is looked up from DB)",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "auth"
+                ],
+                "summary": "Verify email by code only",
+                "parameters": [
+                    {
+                        "description": "Verification code",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/wf-server_internal_dto.VerifyCodeRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/wf-server_pkg_app.Response"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/wf-server_pkg_app.Response"
+                        }
+                    }
+                }
+            }
+        },
         "/auth/verify-email": {
             "post": {
                 "description": "Verify user email using the 6-digit code sent during registration",
@@ -470,6 +567,94 @@ const docTemplate = `{
                                     }
                                 }
                             ]
+                        }
+                    }
+                }
+            }
+        },
+        "/models/{id}/star": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "tags": [
+                    "models"
+                ],
+                "summary": "Star a Civitai model",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Civitai model ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/wf-server_pkg_app.Response"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "tags": [
+                    "models"
+                ],
+                "summary": "Unstar a Civitai model",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Civitai model ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/wf-server_pkg_app.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/models/{id}/starred": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "tags": [
+                    "models"
+                ],
+                "summary": "Check if model is starred",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Civitai model ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/wf-server_pkg_app.Response"
                         }
                     }
                 }
@@ -1066,6 +1251,32 @@ const docTemplate = `{
                 }
             }
         },
+        "wf-server_internal_dto.CreateModelRefRequest": {
+            "type": "object",
+            "properties": {
+                "civitai_model_id": {
+                    "type": "integer"
+                },
+                "civitai_version_id": {
+                    "type": "integer"
+                },
+                "download_url": {
+                    "type": "string"
+                },
+                "model_name": {
+                    "type": "string"
+                },
+                "model_type": {
+                    "type": "string"
+                },
+                "node_id": {
+                    "type": "string"
+                },
+                "preview_url": {
+                    "type": "string"
+                }
+            }
+        },
         "wf-server_internal_dto.CreateWorkflowRequest": {
             "type": "object",
             "required": [
@@ -1084,6 +1295,12 @@ const docTemplate = `{
                 },
                 "is_public": {
                     "type": "boolean"
+                },
+                "model_refs": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/wf-server_internal_dto.CreateModelRefRequest"
+                    }
                 },
                 "tags": {
                     "type": "string"
@@ -1104,6 +1321,9 @@ const docTemplate = `{
                 "username"
             ],
             "properties": {
+                "altcha": {
+                    "type": "string"
+                },
                 "password": {
                     "type": "string"
                 },
@@ -1149,6 +1369,9 @@ const docTemplate = `{
                 "username"
             ],
             "properties": {
+                "altcha": {
+                    "type": "string"
+                },
                 "email": {
                     "type": "string",
                     "maxLength": 128
@@ -1180,6 +1403,17 @@ const docTemplate = `{
                         "register",
                         "reset_password"
                     ]
+                }
+            }
+        },
+        "wf-server_internal_dto.UpdateSettingsRequest": {
+            "type": "object",
+            "properties": {
+                "preferred_language": {
+                    "type": "string"
+                },
+                "private_favorites": {
+                    "type": "boolean"
                 }
             }
         },
@@ -1228,10 +1462,27 @@ const docTemplate = `{
                 "id": {
                     "type": "integer"
                 },
+                "preferred_language": {
+                    "type": "string"
+                },
+                "private_favorites": {
+                    "type": "boolean"
+                },
                 "role": {
                     "type": "string"
                 },
                 "username": {
+                    "type": "string"
+                }
+            }
+        },
+        "wf-server_internal_dto.VerifyCodeRequest": {
+            "type": "object",
+            "required": [
+                "code"
+            ],
+            "properties": {
+                "code": {
                     "type": "string"
                 }
             }
@@ -1331,6 +1582,9 @@ const docTemplate = `{
                 "name": {
                     "type": "string"
                 },
+                "stats": {
+                    "$ref": "#/definitions/wf-server_internal_service.CivitaiModelStats"
+                },
                 "type": {
                     "type": "string"
                 }
@@ -1339,6 +1593,9 @@ const docTemplate = `{
         "wf-server_internal_service.CivitaiModelFile": {
             "type": "object",
             "properties": {
+                "downloadUrl": {
+                    "type": "string"
+                },
                 "id": {
                     "type": "integer"
                 },
@@ -1375,6 +1632,23 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "width": {
+                    "type": "integer"
+                }
+            }
+        },
+        "wf-server_internal_service.CivitaiModelStats": {
+            "type": "object",
+            "properties": {
+                "commentCount": {
+                    "type": "integer"
+                },
+                "downloadCount": {
+                    "type": "integer"
+                },
+                "thumbsDownCount": {
+                    "type": "integer"
+                },
+                "thumbsUpCount": {
                     "type": "integer"
                 }
             }
@@ -1444,6 +1718,12 @@ const docTemplate = `{
             "properties": {
                 "currentPage": {
                     "type": "integer"
+                },
+                "nextCursor": {
+                    "type": "string"
+                },
+                "nextPage": {
+                    "type": "string"
                 },
                 "pageSize": {
                     "type": "integer"

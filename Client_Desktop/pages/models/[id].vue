@@ -5,7 +5,6 @@
     </div>
 
     <div v-else-if="error" class="text-center py-20">
-      <p class="text-red-400">{{ error }}</p>
       <NuxtLink to="/" class="mt-4 inline-block text-sm text-purple-400 hover:text-purple-300">{{ t('models.back') }}</NuxtLink>
     </div>
 
@@ -116,6 +115,7 @@ const api = useAPI()
 const token = useCookie('token')
 const imageProxy = useImageProxy()
 const { t } = useLocale()
+const toast = useToast()
 
 const model = ref<any>(null)
 const currentImage = ref<any>(null)
@@ -147,7 +147,7 @@ async function downloadFile(file: any) {
       window.open(res.data.url, '_blank')
     }
   } catch (e: any) {
-    error.value = e.message || t('errors.downloadFailed')
+    toast.error(e.message || t('errors.downloadFailed'))
   } finally {
     downloading.value = 0
   }
@@ -204,10 +204,14 @@ onMounted(async () => {
     if (res.code === 0) {
       model.value = res.data
     } else {
-      error.value = res.message || t('errors.notFound')
+      error.value = 'error'
+      toast.error(res.message || t('errors.notFound'), res.code)
+      navigateTo('/models')
     }
   } catch (e: any) {
-    error.value = e.message || t('errors.loadFailed')
+    error.value = 'error'
+    toast.error(e.message || t('errors.loadFailed'))
+    navigateTo('/models')
   } finally {
     loading.value = false
   }

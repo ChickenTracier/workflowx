@@ -32,6 +32,23 @@ definitions:
     required:
     - content
     type: object
+  wf-server_internal_dto.CreateModelRefRequest:
+    properties:
+      civitai_model_id:
+        type: integer
+      civitai_version_id:
+        type: integer
+      download_url:
+        type: string
+      model_name:
+        type: string
+      model_type:
+        type: string
+      node_id:
+        type: string
+      preview_url:
+        type: string
+    type: object
   wf-server_internal_dto.CreateWorkflowRequest:
     properties:
       category:
@@ -42,6 +59,10 @@ definitions:
         type: string
       is_public:
         type: boolean
+      model_refs:
+        items:
+          $ref: '#/definitions/wf-server_internal_dto.CreateModelRefRequest'
+        type: array
       tags:
         type: string
       title:
@@ -55,6 +76,8 @@ definitions:
     type: object
   wf-server_internal_dto.LoginRequest:
     properties:
+      altcha:
+        type: string
       password:
         type: string
       username:
@@ -84,6 +107,8 @@ definitions:
     type: object
   wf-server_internal_dto.RegisterRequest:
     properties:
+      altcha:
+        type: string
       email:
         maxLength: 128
         type: string
@@ -111,6 +136,13 @@ definitions:
         type: string
     required:
     - email
+    type: object
+  wf-server_internal_dto.UpdateSettingsRequest:
+    properties:
+      preferred_language:
+        type: string
+      private_favorites:
+        type: boolean
     type: object
   wf-server_internal_dto.UpdateWorkflowRequest:
     properties:
@@ -142,10 +174,21 @@ definitions:
         type: boolean
       id:
         type: integer
+      preferred_language:
+        type: string
+      private_favorites:
+        type: boolean
       role:
         type: string
       username:
         type: string
+    type: object
+  wf-server_internal_dto.VerifyCodeRequest:
+    properties:
+      code:
+        type: string
+    required:
+    - code
     type: object
   wf-server_internal_dto.VerifyEmailRequest:
     properties:
@@ -210,11 +253,15 @@ definitions:
         type: array
       name:
         type: string
+      stats:
+        $ref: '#/definitions/wf-server_internal_service.CivitaiModelStats'
       type:
         type: string
     type: object
   wf-server_internal_service.CivitaiModelFile:
     properties:
+      downloadUrl:
+        type: string
       id:
         type: integer
       name:
@@ -239,6 +286,17 @@ definitions:
       url:
         type: string
       width:
+        type: integer
+    type: object
+  wf-server_internal_service.CivitaiModelStats:
+    properties:
+      commentCount:
+        type: integer
+      downloadCount:
+        type: integer
+      thumbsDownCount:
+        type: integer
+      thumbsUpCount:
         type: integer
     type: object
   wf-server_internal_service.CivitaiModelVersion:
@@ -284,6 +342,10 @@ definitions:
     properties:
       currentPage:
         type: integer
+      nextCursor:
+        type: string
+      nextPage:
+        type: string
       pageSize:
         type: integer
       totalItems:
@@ -437,6 +499,66 @@ paths:
       summary: Resend verification code
       tags:
       - auth
+  /auth/settings:
+    patch:
+      consumes:
+      - application/json
+      description: Update current user settings (private_favorites)
+      parameters:
+      - description: Settings
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/wf-server_internal_dto.UpdateSettingsRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/wf-server_pkg_app.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/wf-server_internal_dto.UserResponse'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/wf-server_pkg_app.Response'
+      security:
+      - BearerAuth: []
+      summary: Update user settings
+      tags:
+      - auth
+  /auth/verify-code:
+    post:
+      consumes:
+      - application/json
+      description: Verify user email using just the 6-digit code (email is looked
+        up from DB)
+      parameters:
+      - description: Verification code
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/wf-server_internal_dto.VerifyCodeRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/wf-server_pkg_app.Response'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/wf-server_pkg_app.Response'
+      summary: Verify email by code only
+      tags:
+      - auth
   /auth/verify-email:
     post:
       consumes:
@@ -485,6 +607,59 @@ paths:
                   $ref: '#/definitions/wf-server_internal_service.CivitaiModel'
               type: object
       summary: Get Civitai model detail
+      tags:
+      - models
+  /models/{id}/star:
+    delete:
+      parameters:
+      - description: Civitai model ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/wf-server_pkg_app.Response'
+      security:
+      - BearerAuth: []
+      summary: Unstar a Civitai model
+      tags:
+      - models
+    post:
+      parameters:
+      - description: Civitai model ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/wf-server_pkg_app.Response'
+      security:
+      - BearerAuth: []
+      summary: Star a Civitai model
+      tags:
+      - models
+  /models/{id}/starred:
+    get:
+      parameters:
+      - description: Civitai model ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/wf-server_pkg_app.Response'
+      security:
+      - BearerAuth: []
+      summary: Check if model is starred
       tags:
       - models
   /models/download/{id}:

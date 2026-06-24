@@ -27,8 +27,6 @@
         />
       </div>
 
-      <p v-if="error" class="text-red-400 text-sm">{{ error }}</p>
-
       <button
         type="submit"
         :disabled="verifying || code.length < 6"
@@ -55,6 +53,7 @@
 const { t } = useLocale()
 const route = useRoute()
 const api = useAPI()
+const toast = useToast()
 
 const code = ref('')
 const error = ref('')
@@ -87,12 +86,13 @@ async function handleVerify() {
   try {
     const res = await api.verifyEmail(targetEmail, code.value)
     if (res.code === 0) {
+      toast.success(t('auth.verifySuccess'))
       navigateTo('/login')
     } else {
-      error.value = res.message || t('errors.verifyFailed')
+      toast.error(res.message || t('errors.verifyFailed'), res.code)
     }
   } catch (e: any) {
-    error.value = e.message || t('errors.networkError')
+    toast.error(e.message || t('errors.networkError'))
   } finally {
     verifying.value = false
   }
@@ -103,7 +103,7 @@ async function handleResend() {
   try {
     await api.resendCode(targetEmail, 'register')
   } catch {
-    error.value = t('errors.resendFailed')
+    toast.error(t('errors.resendFailed'))
   }
 }
 </script>

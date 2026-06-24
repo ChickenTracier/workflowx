@@ -7,7 +7,6 @@
 
     <!-- Error -->
     <div v-else-if="error" class="text-center py-20">
-      <p class="text-red-400">{{ error }}</p>
       <NuxtLink to="/" class="mt-4 inline-block text-sm text-purple-400 hover:text-purple-300">{{ t('workflows.back') }}</NuxtLink>
     </div>
 
@@ -220,6 +219,7 @@ const config = useRuntimeConfig()
 const api = useAPI()
 const imageProxy = useImageProxy()
 const token = useCookie('token')
+const toast = useToast()
 
 const workflow = ref<any>(null)
 const user = ref<any>(null)
@@ -315,7 +315,7 @@ async function fetchComments(reset = false) {
       }
       totalComments.value = res.data.total || 0
     }
-  } catch { /* ignore */ }
+  } catch { toast.error(t('errors.loadFailed')) }
   finally { loadingComments.value = false }
 }
 
@@ -330,7 +330,7 @@ async function submitComment() {
       await fetchComments(true)
       workflow.value.comment_count++
     }
-  } catch { /* ignore */ }
+  } catch { toast.error(t('errors.loadFailed')) }
   finally { commentSubmitting.value = false }
 }
 
@@ -340,7 +340,7 @@ async function deleteComment(commentId: number) {
     comments.value = comments.value.filter(c => c.id !== commentId)
     totalComments.value--
     workflow.value.comment_count--
-  } catch { /* ignore */ }
+  } catch { toast.error(t('errors.loadFailed')) }
 }
 
 function loadMoreComments() {
@@ -363,10 +363,12 @@ onMounted(async () => {
     if (res.code === 0) {
       workflow.value = res.data
     } else {
-      error.value = res.message || t('errors.notFound')
+      error.value = 'error'
+      toast.error(res.message || t('errors.notFound'), res.code)
     }
   } catch (e: any) {
-    error.value = e.message || t('errors.loadFailed')
+    error.value = 'error'
+    toast.error(e.message || t('errors.loadFailed'))
   } finally {
     loading.value = false
   }

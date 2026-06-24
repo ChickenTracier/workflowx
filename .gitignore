@@ -13,5 +13,9 @@ build/
 *.log
 
 Server_backup_*
+Client_Desktop_backup_*
 TODO.md
 *output*
+
+favicon*
+cuidocs/

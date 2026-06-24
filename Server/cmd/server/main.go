@@ -6,8 +6,8 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"strconv"
 
-	"wf-server/docs"
 	"wf-server/internal/config"
 	"wf-server/internal/model"
 	"wf-server/internal/router"
@@ -37,11 +37,13 @@ func main() {
 		log.Fatalf("failed to load config: %v", err)
 	}
 
-	host := cfg.Server.Host
-	if host == "" {
-		host = "localhost"
+	pidFile := filepath.Join(filepath.Dir(os.Args[0]), "server.pid")
+	if err := acquirePIDLock(pidFile); err != nil {
+		log.Fatalf("%v", err)
 	}
-	docs.SwaggerInfo.Host = fmt.Sprintf("%s:%d", host, cfg.Server.Port)
+	defer os.Remove(pidFile)
+
+	setupSwaggerHost(cfg)
 
 	db, err := model.InitDB(cfg.DB)
 	if err != nil {
@@ -98,4 +100,15 @@ func findConfig() string {
 	}
 
 	return "config.yaml"
+}
+
+func acquirePIDLock(path string) error {
+	pid := os.Getpid()
+	if existing, err := os.ReadFile(path); err == nil {
+		oldPID, _ := strconv.Atoi(string(existing))
+		if oldPID > 0 && processExists(oldPID) {
+			return fmt.Errorf("server already running (pid %d)", oldPID)
+		}
+	}
+	return os.WriteFile(path, []byte(strconv.Itoa(pid)), 0644)
 }

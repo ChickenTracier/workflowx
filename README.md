@@ -37,8 +37,11 @@ wf/
 - **User profiles** — Avatar, bio, created workflows, favorited items (workflow + model)
 - **Settings** — Private favorites toggle, username change, avatar upload, language switcher
 - **i18n** — English / 中文 bilingual support with ~90 translation keys
+- **ALTCHA** — Self-hosted PoW CAPTCHA (PBKDF2/SHA-256), zero external API calls, replaces Cloudflare Turnstile
+- **Toast notifications** — Global top-right toast system with error codes (e.g. `token expired[40101]`)
 - **Config hot reload** — Edit `config.yaml` without restarting server (debounced, vim/nano safe)
 - **Cross-compile** — Pure Go SQLite driver, Makefile builds linux/darwin/windows
+- **Swagger** — Optional API docs, `make build DOCS=1` to include
 
 ## Quick Start
 
@@ -61,6 +64,7 @@ cp config.yaml.example config.yaml
 go build -o bin/server ./cmd/server/
 ./bin/server -config config.yaml
 # or: make build && make run
+# with Swagger docs: make build DOCS=1
 ```
 
 ### Frontend
@@ -107,6 +111,7 @@ node .output/server/index.mjs
 | `civitai` | `enable_cache` | Enable search result caching |
 | `civitai` | `enable_image_cache` | Enable image disk caching |
 | `upload` | `avatar_dir` | User avatar storage (default `./Avatars`) |
+| `altcha` | `enabled` / `hmac_secret` / `cost` | ALTCHA PoW CAPTCHA (self-hosted, zero external API) |
 | `smtp` | `host:port:username:password:from` | Email verification |
 | `upload` | `max_size` / `dir` / `allowed_exts` | File upload limits |
 

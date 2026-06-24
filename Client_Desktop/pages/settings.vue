@@ -104,6 +104,7 @@ const api = useAPI()
 const token = useCookie('token')
 const config = useRuntimeConfig()
 const { locale, setLocale, t } = useLocale()
+const toast = useToast()
 
 const user = ref<any>(null)
 const loading = ref(true)
@@ -158,7 +159,7 @@ async function saveProfile() {
         avatarFile.value = null
       }
     }
-  } catch { /* ignore */ }
+  } catch { toast.error(t('errors.loadFailed')) }
   finally { saving.value = false }
 }
 

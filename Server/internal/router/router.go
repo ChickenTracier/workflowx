@@ -2,6 +2,11 @@ package router
 
 import (
 	"log"
+	"net/http"
+	"os"
+	"strings"
+	"os/exec"
+	"path/filepath"
 	"time"
 
 	"wf-server/internal/config"
@@ -11,8 +16,6 @@ import (
 	"wf-server/internal/service"
 
 	"github.com/gin-gonic/gin"
-	swaggerFiles "github.com/swaggo/files"
-	ginSwagger "github.com/swaggo/gin-swagger"
 	"gorm.io/gorm"
 )
 
@@ -30,7 +33,7 @@ func Setup(cfg *config.Config, db *gorm.DB, cacheDB *gorm.DB, configPath string)
 	if cfg.Upload.AvatarDir != "" {
 		r.Static("/avatars", cfg.Upload.AvatarDir)
 	}
-	r.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
+	addSwaggerRoutes(r)
 
 	userRepo := repository.NewUserRepo(db)
 	workflowRepo := repository.NewWorkflowRepo(db)
@@ -44,6 +47,8 @@ func Setup(cfg *config.Config, db *gorm.DB, cacheDB *gorm.DB, configPath string)
 	emailService := service.NewEmailService(cfg.SMTP)
 	verifyService := service.NewVerifyService(verifyRepo, userRepo, emailService)
 
+	altchaService := service.NewAltchaService(cfg.Altcha)
+
 	authService := service.NewAuthService(userRepo, cfg.JWT, verifyService)
 	var cacheSvc *service.CacheService
 	if cfg.Civitai.EnableCache && cacheDB != nil {
@@ -52,7 +57,7 @@ func Setup(cfg *config.Config, db *gorm.DB, cacheDB *gorm.DB, configPath string)
 	}
 	civitaiService := service.NewCivitaiService(cfg.Civitai, cacheSvc)
 
-	authHandler := handler.NewAuthHandler(authService, userRepo)
+	authHandler := handler.NewAuthHandler(authService, userRepo, altchaService)
 	civitaiHandler := handler.NewCivitaiHandler(civitaiService, authService, civitaiFavoriteRepo)
 	uploadHandler := handler.NewUploadHandler(cfg.Upload)
 	verifyHandler := handler.NewVerifyHandler(verifyService)
@@ -67,8 +72,28 @@ func Setup(cfg *config.Config, db *gorm.DB, cacheDB *gorm.DB, configPath string)
 	userHandler := handler.NewUserHandler(userRepo, workflowRepo, starRepo, civitaiFavoriteRepo, authService, cacheSvc, cfg.Upload.AvatarDir)
 
 	if configPath != "" {
-		watcher := config.NewWatcher(configPath)
-		watcher.OnReload(func(newCfg *config.Config) {
+		watcher := config.NewWatcher(configPath, cfg)
+		watcher.OnReload(func(oldCfg, newCfg *config.Config) {
+			if oldCfg != nil && (oldCfg.Server.Host != newCfg.Server.Host ||
+				oldCfg.Server.Port != newCfg.Server.Port ||
+				oldCfg.Server.Mode != newCfg.Server.Mode) {
+				pidFile := filepath.Join(filepath.Dir(os.Args[0]), "server.pid")
+				os.Remove(pidFile)
+				if newCfg.Server.AutoRestart {
+					log.Printf("[config] server config changed — self-restarting")
+					exe, _ := os.Executable()
+					cmd := exec.Command(exe, os.Args[1:]...)
+					cmd.Stdout = os.Stdout
+					cmd.Stderr = os.Stderr
+					cmd.Env = os.Environ()
+					if err := cmd.Start(); err != nil {
+						log.Printf("[config] restart failed: %v", err)
+					}
+				} else {
+					log.Printf("[config] server config changed — shutting down (manual restart required)")
+				}
+				os.Exit(0)
+			}
 			civitaiService.ReloadConfig(newCfg)
 			imageHandler.ReloadProxyURL(newCfg.Civitai.ProxyURL, newCfg.Civitai.EnableProxy)
 		})
@@ -89,6 +114,9 @@ func Setup(cfg *config.Config, db *gorm.DB, cacheDB *gorm.DB, configPath string)
 		{
 			auth.POST("/register", authHandler.Register)
 			auth.POST("/login", authHandler.Login)
+			auth.GET("/turnstile-config", authHandler.TurnstileConfig)
+			auth.GET("/altcha-status", authHandler.AltchaStatus)
+			auth.GET("/altcha-challenge", authHandler.AltchaChallenge)
 			auth.GET("/me", middleware.Auth(authService), authHandler.Me)
 			auth.PATCH("/settings", middleware.Auth(authService), authHandler.UpdateSettings)
 			auth.POST("/profile", middleware.Auth(authService), userHandler.UpdateProfile)
@@ -140,6 +168,18 @@ func Setup(cfg *config.Config, db *gorm.DB, cacheDB *gorm.DB, configPath string)
 			authed.DELETE("/workflows/:id/comments/:cid", commentHandler.Delete)
 		}
 	}
+
+	r.NoRoute(func(c *gin.Context) {
+		if cfg.Security.RedirectEnabled && cfg.Security.RedirectURL != "" {
+			url := cfg.Security.RedirectURL
+			if !strings.Contains(url, "://") {
+				url = "https://" + url
+			}
+			c.Redirect(http.StatusMovedPermanently, url)
+			return
+		}
+		c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "not found"})
+	})
 
 	return r
 }

@@ -184,6 +184,36 @@ Swagger UI: `http://localhost:8080/swagger/index.html`
 
 ---
 
+### ALTCHA 验证
+
+### `GET /api/v1/auth/altcha-status`
+检查 ALTCHA 是否启用。返回：
+
+```json
+{ "code": 0, "data": { "enabled": true } }
+```
+
+### `GET /api/v1/auth/altcha-challenge`
+获取 ALTCHA PoW 挑战（widget 直接调用此 URL）：
+
+```json
+{
+  "parameters": {
+    "algorithm": "PBKDF2/SHA-256",
+    "salt": "...",
+    "nonce": "...",
+    "cost": 5000,
+    "keyLength": 32,
+    "keyPrefix": "..."
+  },
+  "signature": "..."
+}
+```
+
+登录/注册时，表单提交需包含 `altcha` 字段（widget 自动生成的 base64 编码 payload）。
+
+---
+
 ## 用户 Users
 
 ### `GET /api/v1/users/:id`

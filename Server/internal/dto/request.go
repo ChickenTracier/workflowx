@@ -1,14 +1,16 @@
 package dto
 
 type RegisterRequest struct {
-	Username string `json:"username" binding:"required,min=3,max=64"`
-	Email    string `json:"email" binding:"required,email,max=128"`
-	Password string `json:"password" binding:"required,min=6,max=128"`
+	Username      string `json:"username" binding:"required,min=3,max=64"`
+	Email         string `json:"email" binding:"required,email,max=128"`
+	Password      string `json:"password" binding:"required,min=6,max=128"`
+	AltchaPayload string `json:"altcha"`
 }
 
 type LoginRequest struct {
-	Username string `json:"username" binding:"required"`
-	Password string `json:"password" binding:"required"`
+	Username      string `json:"username" binding:"required"`
+	Password      string `json:"password" binding:"required"`
+	AltchaPayload string `json:"altcha"`
 }
 
 type UpdateProfileRequest struct {

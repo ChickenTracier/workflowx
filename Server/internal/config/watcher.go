@@ -8,16 +8,17 @@ import (
 	"github.com/fsnotify/fsnotify"
 )
 
-type ReloadCallback func(cfg *Config)
+type ReloadCallback func(oldCfg, newCfg *Config)
 
 type Watcher struct {
-	path      string
-	callbacks []ReloadCallback
-	mu        sync.Mutex
+	path        string
+	currentCfg  *Config
+	callbacks   []ReloadCallback
+	mu          sync.Mutex
 }
 
-func NewWatcher(path string) *Watcher {
-	return &Watcher{path: path}
+func NewWatcher(path string, initialCfg *Config) *Watcher {
+	return &Watcher{path: path, currentCfg: initialCfg}
 }
 
 func (w *Watcher) OnReload(cb ReloadCallback) {
@@ -55,14 +56,16 @@ func (w *Watcher) Start() error {
 				}
 				debounce = time.AfterFunc(300*time.Millisecond, func() {
 					log.Printf("[config] file changed, reloading...")
-					cfg, err := Load(w.path)
+					newCfg, err := Load(w.path)
 					if err != nil {
 						log.Printf("[config] reload failed: %v", err)
 						return
 					}
 					w.mu.Lock()
+					oldCfg := w.currentCfg
+					w.currentCfg = newCfg
 					for _, cb := range w.callbacks {
-						cb(cfg)
+						cb(oldCfg, newCfg)
 					}
 					w.mu.Unlock()
 					log.Printf("[config] reloaded successfully")

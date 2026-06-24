@@ -12,7 +12,6 @@
     </div>
 
     <div v-else-if="error" class="text-center py-20">
-      <p class="text-red-400">{{ error }}</p>
       <button @click="fetchData" class="mt-4 text-sm text-purple-400 hover:text-purple-300">{{ t('models.retry') }}</button>
     </div>
 
@@ -46,6 +45,7 @@ const { t } = useLocale()
 
 const route = useRoute()
 const api = useAPI()
+const toast = useToast()
 const search = ref((route.query.search as string) || '')
 const page = ref(1)
 const totalPages = ref(1)
@@ -73,7 +73,7 @@ async function fetchData() {
       nextCursor.value = res.data.metadata?.nextCursor || ''
       totalPages.value = res.data.metadata?.totalPages || 1
     }
-  } catch (e: any) { error.value = e.message || t('errors.loadFailed') }
+  } catch (e: any) { error.value = 'error'; toast.error(e.message || t('errors.loadFailed')) }
   finally { loading.value = false }
 }
 
@@ -86,7 +86,7 @@ async function loadMore() {
       items.value = [...items.value, ...(res.data.items || [])]
       nextCursor.value = res.data.metadata?.nextCursor || ''
     }
-  } catch (e: any) { error.value = e.message || t('errors.loadFailed') }
+  } catch (e: any) { toast.error(e.message || t('errors.loadFailed')) }
   finally { loadingMore.value = false }
 }
 

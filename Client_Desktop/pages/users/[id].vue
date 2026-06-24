@@ -5,7 +5,6 @@
     </div>
 
     <div v-else-if="error" class="text-center py-20">
-      <p class="text-red-400">{{ error }}</p>
       <NuxtLink to="/" class="mt-4 inline-block text-sm text-purple-400 hover:text-purple-300">{{ t('workflows.back') }}</NuxtLink>
     </div>
 
@@ -58,6 +57,7 @@ const route = useRoute()
 const api = useAPI()
 const config = useRuntimeConfig()
 const token = useCookie('token')
+const toast = useToast()
 
 const user = ref<any>(null)
 const error = ref('')
@@ -83,9 +83,15 @@ async function fetchProfile() {
     if (res.code === 0) {
       user.value = res.data
     } else {
-      error.value = res.message || t('errors.notFound')
+      error.value = 'error'
+      toast.error(res.message || t('errors.notFound'), res.code)
+      navigateTo('/')
     }
-  } catch (e: any) { error.value = e.message || t('errors.loadFailed') }
+  } catch (e: any) {
+    error.value = 'error'
+    toast.error(e.message || t('errors.loadFailed'))
+    navigateTo('/')
+  }
   loading.value = false
 }
 

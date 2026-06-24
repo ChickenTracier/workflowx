@@ -1,9 +1,9 @@
 import zh from '~/locales/zh'
 import en from '~/locales/en'
 
-const packs: Record<string, any> = { zh, en }
+export const packs: Record<string, any> = { zh, en }
 
-const locale = ref<string>('en')
+export const locale = ref<string>('en')
 
 function setLocale(lang: string) {
   if (packs[lang]) {
@@ -44,4 +44,10 @@ function initLocale() {
 
 export function useLocale() {
   return { locale, t, setLocale, initLocale }
+}
+
+export function translateServerError(msg: string): string | null {
+  const pack = packs[locale.value]
+  if (!pack?.serverErrors) return null
+  return pack.serverErrors[msg] || null
 }

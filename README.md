@@ -17,11 +17,17 @@ wf/
 │   │   ├── repository/  # Database queries
 │   │   ├── router/      # Route definitions
 │   │   └── service/     # Business logic, parser, Civitai proxy
-│   └── pkg/             # Shared utilities (app, errcode)
+│   ├── pkg/             # Shared utilities (app, errcode)
+│   ├── preview/
+│   │   ├── static/      # ComfyUI frontend build output
+│   │   └── object_info.json
+│   └── Makefile
 ├── Client_Desktop/      # Nuxt 4 frontend (Vue 3 + Tailwind CSS)
 │   ├── pages/           # Route pages
 │   ├── components/      # Reusable Vue components
 │   └── composables/     # API helpers
+├── frontend/            # ComfyUI frontend source (TypeScript/Vue 3)
+│   └── src/             # Modified for preview mode @ [b11a517](https://gitea.jlj1102.com.cn/jlj1102/ComfyUI_preview_frontend/commit/b11a5173ce6ff32672145c206c84e58eeeb91da5)
 └── CHANGELOG.md
 ```
 
@@ -42,6 +48,8 @@ wf/
 - **Config hot reload** — Edit `config.yaml` without restarting server (debounced, vim/nano safe)
 - **Cross-compile** — Pure Go SQLite driver, Makefile builds linux/darwin/windows
 - **Swagger** — Optional API docs, `make build DOCS=1` to include
+- **Workflow preview** — Live ComfyUI node-graph rendering embedded in workflow detail page (read-only LiteGraph canvas, no backend required)
+- **Security redirect** — Configurable 301 redirect for unmatched routes (`security.redirect_enabled`)
 
 ## Quick Start
 
@@ -177,6 +185,52 @@ node .output/server/index.mjs
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
 | POST | `/upload` | Yes | Upload image/JSON (multipart) |
+
+### Preview
+| Method | Path | Auth | Description |
+|--------|------|------|-------------|
+| GET | `/preview/workflow?data=<b64>` | No | Workflow preview wrapper page (base64-encoded JSON) |
+
+## Workflow Preview
+
+The workflow preview embeds a read-only ComfyUI frontend (LiteGraph canvas) inside an iframe, showing the node graph for any uploaded workflow.
+
+### How it works
+
+```
+User clicks "Preview Graph" on workflow detail page
+  → WorkflowPreview.vue base64-encodes workflow JSON
+  → GET /api/v1/preview/workflow?data=<b64>
+  → Go wrapper page loads /preview/?preview=1 in iframe
+  → ComfyUI frontend boots with preview mode enabled:
+     • WebSocket disabled (no execution)
+     • All API calls mocked client-side
+     • UI stripped (no sidebar, tabs, actionbar)
+     • localStorage persistence blocked
+  → Wrapper injects workflow via app.loadGraphData()
+  → Nodes render with full ComfyUI styling (ports, widgets, colors)
+```
+
+### Prerequisites
+
+The ComfyUI frontend must be built and deployed alongside the server.
+Front-end modifications tracked at [frontend @ b11a517](https://gitea.jlj1102.com.cn/jlj1102/ComfyUI_preview_frontend/commit/b11a5173ce6ff32672145c206c84e58eeeb91da5).
+
+```bash
+cd frontend
+pnpm install
+pnpm exec vite build --config vite.config.mts
+cp -r dist/* ../Server/preview/static/
+
+cd ../Server
+cp config.yaml.example config.yaml  # if not already done
+make build-nobin  # outputs to Server/server
+./server -config config.yaml
+```
+
+The server logs `[preview] serving static from: <path>` on startup confirming the preview directory.
+
+ |
 
 ## Database
 

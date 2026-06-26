@@ -27,6 +27,10 @@ build: $(SWAGGER_TARGET)
 	@echo "Building for $(GOOS)/$(GOARCH)..."
 	@go build $(BUILD_TAGS) -o $(TARGET) ./cmd/server/
 
+build-nobin: $(SWAGGER_TARGET)
+	@echo "Building for $(GOOS)/$(GOARCH) to Server directory..."
+	@go build $(BUILD_TAGS) -o ./$(APP_NAME)$(BIN_EXT) ./cmd/server/
+
 build-linux: $(SWAGGER_TARGET)
 	GOOS=linux GOARCH=amd64 go build $(BUILD_TAGS) -o $(BUILD_DIR)/$(APP_NAME)-linux-amd64 ./cmd/server/
 

@@ -51,6 +51,9 @@ export default {
     deleteConfirm: 'Delete this workflow?',
     deleting: 'Deleting...',
     remove: 'Delete',
+    previewGraph: 'Preview Graph',
+    closePreview: 'Close preview',
+    noPreview: 'No preview available',
   },
   upload: {
     title: 'Upload Workflow',

@@ -1,0 +1,3 @@
+[submodule "frontend"]
+	path = frontend
+	url = https://gitea.jlj1102.com.cn/jlj1102/ComfyUI_preview_frontend.git

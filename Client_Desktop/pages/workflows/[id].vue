@@ -20,8 +20,28 @@
         <!-- Left: Cover + Info -->
         <div class="lg:col-span-2 space-y-6">
           <!-- Cover -->
-          <div v-if="workflow.cover_url" class="aspect-video bg-gray-900 rounded-xl overflow-hidden border border-gray-800">
-            <img :src="coverUrl" :alt="workflow.title" class="w-full h-full object-cover" />
+          <div v-if="workflow.cover_url" class="aspect-video bg-gray-900 rounded-xl overflow-hidden border border-gray-800 relative group">
+            <!-- Normal mode: cover image + hover overlay -->
+            <template v-if="!showPreview">
+              <img :src="coverUrl" :alt="workflow.title" class="w-full h-full object-cover" />
+              <div class="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex items-center justify-center bg-black/30">
+                <button
+                  v-if="workflow.workflow_json"
+                  @click="showPreview = true"
+                  class="px-4 py-2 rounded-lg bg-purple-600/90 text-white text-sm font-medium hover:bg-purple-500 transition-colors flex items-center gap-2"
+                >
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/></svg>
+                  {{ t('workflows.previewGraph') }}
+                </button>
+              </div>
+            </template>
+
+            <!-- Preview mode -->
+            <WorkflowPreview
+              v-if="showPreview"
+              :workflow-json="workflow.workflow_json"
+              @close="showPreview = false"
+            />
           </div>
 
           <!-- Workflow JSON File -->
@@ -225,6 +245,7 @@ const workflow = ref<any>(null)
 const user = ref<any>(null)
 const loading = ref(true)
 const error = ref('')
+const showPreview = ref(false)
 
 const coverUrl = computed(() => {
   const u = workflow.value?.cover_url

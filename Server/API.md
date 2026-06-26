@@ -446,6 +446,50 @@ Civitai 模型版本详情
 
 ---
 
+## 工作流预览 Preview
+
+### `GET /api/v1/preview/workflow?data=<base64>`
+
+
+
+返回一个 HTML wrapper 页面，嵌入 ComfyUI 前端 enums，以只读模式渲染工作流节点图。
+
+**请求**:
+
+`GET /api/v1/preview/workflow?data=<base64>`
+
+Query 参数:
+| 参数 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| `data` | string | ✅ | Workflow JSON 的 Base64 编码（UTF-8） |
+
+**返回**: `text/html` — 包装页 HTML
+
+预览页内嵌的 ComfyUI 前端通过 `?preview=1` URL 参数启动，自动启用以下模式：
+- WebSocket 禁用（不可执行）
+- 所有后端 API 调用在客户端 Mock
+- UI 精简（无 sidebar、tabs、actionbar）
+- localStorage 持久化关闭
+
+### ComfyUI 前端静态文件
+
+以下端点由预览系统内部使用，为嵌入的 ComfyUI 前端提供支持：
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/object_info` | ComfyUI 节点类型定义（JSON，~1.2MB） |
+| GET | `/preview/*` | ComfyUI 前端静态文件（JS/CSS/HTML） |
+| GET | `/preview/api/object_info` | 同上（相对路径版本） |
+| GET | `/preview/api/userdata` | 返回 `[]`（文件列表 mock） |
+| GET | `/preview/user.css` | 返回空 CSS（静默 legacy `<link>` 404） |
+| GET | `/preview/?preview=1` | 预览模式启动页面 |
+| GET | `/system_stats` | 返回 `{"system": {}}`（mock） |
+| GET | `/api/experiments` | 返回 `{}`（mock） |
+| GET | `/api/queue` | 返回空队列（mock） |
+| GET | `/api/history` | 返回 `{}`（mock） |
+
+---
+
 ## 数据类型
 
 ### UserResponse

@@ -1,5 +1,56 @@
 # Changelog
 
+## v0.6.5 — Workflow Preview, ComfyUI Frontend Embedding
+
+### Server
+
+#### Workflow Preview
+- **ComfyUI frontend embedded** as iframe in workflow detail page: full node-graph rendering (LiteGraph), read-only
+- **Preview static files**: served from `Server/preview/static/` via unified wildcard handler at `/preview/*`
+- **Workflow injection**: wrapper page at `/api/v1/preview/workflow?data=<b64>` decodes & embeds workflow JSON, injected via `app.loadGraphData()` after iframe ready
+- **`/object_info` endpoint**: serves cached ComfyUI node definitions (1.2MB JSON) for node type rendering
+- **API stubs**: `/system_stats`, `/api/experiments`, `/api/queue`, `/api/history`, `/preview/api/object_info`, `/preview/api/userdata`
+- **`/preview/user.css`**: returns empty CSS (silences 404 from ComfyUI legacy `<link>`)
+
+#### Build & Deployment
+- **Makefile `build-nobin`**: compiles binary to `Server/server` alongside `config.yaml` + `preview/`
+- **Path resolution**: `os.Executable()` replaces `configPath` → `filepath.Abs()` for preview dir lookup
+- **Run-time log**: `[preview] serving static from: <path>` on startup
+
+#### Fixes
+- **CORS**: `AllowOrigins: ["*"]` → `AllowOriginFunc: func(origin string) bool { return true }` — resolves Chrome `*` + `credentials` incompatibility
+- **Comment listing**: moved from `authed` group to public `api` group (read without login)
+- **NoRoute**: `path[:5]` panic fixed with `strings.HasPrefix`; API paths (`/api/*`, `/internal/*`, `/ws`) return JSON 404 instead of 301 redirect
+
+### Client
+
+#### Workflow Preview Component
+- **`WorkflowPreview.vue`**: iframe embedding with CSS zoom toggle (⛶ button) — same iframe, no reload; minimise button (−) in expanded mode
+- **`WorkflowPreview.vue`**: base64-encodes workflow JSON → `apiBase + /preview/workflow?data=<b64>`
+
+#### ComfyUI Frontend Customisation
+
+Built from source at `frontend/` (Comfy-Org/ComfyUI_frontend v1.47.3). Key modifications:
+
+| File | Modification |
+|------|-------------|
+| `src/scripts/api.ts` | `isPreviewMode()` helper + 14 mock guards across all API methods (`fetchApi`, `getExtensions`, `getSettings`, `getSystemStats`, `getUserConfig`, `getUserData`, `getGlobalSubgraphs`, `getGlobalSubgraphData`, `getCustomNodesI18n`, `getWorkflowTemplates`, `getSetting`, `storeSettings`, `storeSetting`, `getCoreWorkflowTemplates`, `getModelFolders`, `getFuseOptions`) |
+| `src/index.html` | Fetch interceptor: mocks all unknown GET/POST requests to `{}` or `[]`; passes through `/object_info`, `/preview/api/object_info`, `/api/v1/preview` |
+| `src/components/graph/GraphCanvas.vue` | Preview mode hides: Sidebar, WorkflowTabs, Topbar (actionbar), Bottom Panel, Right Panel, Graph Canvas Menu; Minimap shown (`isPreview \|\| ...`) |
+| `src/components/LiteGraphCanvasSplitterOverlay.vue` | Preview mode hides sidebar panel |
+| `src/views/GraphView.vue` | Preview mode hides `MenuHamburger` |
+| `src/scripts/app.ts` | `loadGraphData()` skips missing model/media scans (`actualSkipScans || isPreviewMode()`) |
+| `src/platform/workflow/persistence/composables/useWorkflowPersistenceV2.ts` | `initializeWorkflow()` returns immediately (no graph load, no tutorial, no template dialog) |
+| `src/platform/workflow/persistence/composables/useWorkflowAutoSave.ts` | `scheduleAutoSave()` returns immediately |
+| `src/platform/workflow/persistence/stores/workflowDraftStoreV2.ts` | `saveDraft()` returns `true` silently |
+| `src/main.ts` | Clears `Comfy.Workflow.*` localStorage keys on preview startup |
+| `src/base/previewMode.ts` | Shared `isPreviewMode()` utility (`?preview=1` URL param) |
+
+#### Fixes
+- **`.filter` / `.map` errors**: `fetchApi()` mock now returns `[]` for `userdata`/`subgraphs` routes; `getModelFolders()` adds preview guard; missing model scan skipped
+- **Template dialog**: suppressed by skipping `loadDefaultWorkflow()` tutorial/first-run logic
+- **`failed to save workflow draft`**: silenced by returning `true` from `saveDraft()`
+
 ## v0.6.1 — Security: 404 Redirect, PID Lock, Error Code Display
 
 ### Server

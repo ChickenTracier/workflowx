@@ -51,6 +51,9 @@ export default {
     deleteConfirm: '确定删除此工作流？',
     deleting: '删除中...',
     remove: '删除',
+    previewGraph: '预览工作流图',
+    closePreview: '关闭预览',
+    noPreview: '无预览数据',
   },
   upload: {
     title: '上传工作流',

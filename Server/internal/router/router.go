@@ -149,6 +149,8 @@ func Setup(cfg *config.Config, db *gorm.DB, cacheDB *gorm.DB, configPath string)
 		api.GET("/users/:id/workflows", userHandler.GetUserWorkflows)
 		api.GET("/users/:id/favorites", userHandler.GetUserFavorites)
 
+		api.GET("/workflows/:id/comments", commentHandler.List)
+
 		authed := api.Group("")
 		authed.Use(middleware.Auth(authService))
 		{
@@ -163,13 +165,58 @@ func Setup(cfg *config.Config, db *gorm.DB, cacheDB *gorm.DB, configPath string)
 			authed.POST("/workflows/:id/star", workflowHandler.Star)
 			authed.DELETE("/workflows/:id/star", workflowHandler.Unstar)
 
-			authed.GET("/workflows/:id/comments", commentHandler.List)
 			authed.POST("/workflows/:id/comments", commentHandler.Create)
 			authed.DELETE("/workflows/:id/comments/:cid", commentHandler.Delete)
 		}
 	}
 
+	exe, _ := os.Executable()
+	absPreviewDir := filepath.Join(filepath.Dir(exe), "preview")
+	handler.InitPreviewHandler(filepath.Join(absPreviewDir, "object_info.json"))
+	r.StaticFile("/object_info", filepath.Join(absPreviewDir, "object_info.json"))
+	r.GET("/api/object_info", handler.GetObjectInfo)
+	log.Printf("[preview] serving static from: %s", absPreviewDir)
+
+	previewFileServer := http.FileServer(http.Dir(filepath.Join(absPreviewDir, "static")))
+	r.GET("/preview", func(c *gin.Context) {
+		c.Redirect(http.StatusMovedPermanently, "/preview/")
+	})
+	r.GET("/preview/*filepath", func(c *gin.Context) {
+		file := c.Param("filepath")
+		switch {
+		case file == "/api/object_info":
+			handler.GetObjectInfo(c)
+		case strings.HasPrefix(file, "/api/userdata"):
+			c.JSON(200, []string{})
+		case file == "/user.css" || file == "/user.css/":
+			c.String(200, "/* empty */")
+		default:
+			c.Request.URL.Path = file
+			previewFileServer.ServeHTTP(c.Writer, c.Request)
+		}
+	})
+
+	api.GET("/preview/workflow", handler.PreviewWorkflow)
+
+	r.GET("/system_stats", func(c *gin.Context) {
+		c.JSON(200, gin.H{"system": gin.H{}})
+	})
+	r.GET("/api/experiments", func(c *gin.Context) {
+		c.JSON(200, gin.H{})
+	})
+	r.GET("/api/queue", func(c *gin.Context) {
+		c.JSON(200, gin.H{"queue_running": []any{}, "queue_pending": []any{}})
+	})
+	r.GET("/api/history", func(c *gin.Context) {
+		c.JSON(200, gin.H{})
+	})
+
 	r.NoRoute(func(c *gin.Context) {
+		path := c.Request.URL.Path
+		if strings.HasPrefix(path, "/api/") || strings.HasPrefix(path, "/internal/") || path == "/ws" {
+			c.JSON(http.StatusNotFound, gin.H{"code": 40400, "message": "not found"})
+			return
+		}
 		if cfg.Security.RedirectEnabled && cfg.Security.RedirectURL != "" {
 			url := cfg.Security.RedirectURL
 			if !strings.Contains(url, "://") {

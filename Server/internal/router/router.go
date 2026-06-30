@@ -181,7 +181,11 @@ func Setup(cfg *config.Config, db *gorm.DB, cacheDB *gorm.DB, configPath string)
 	r.GET("/preview", func(c *gin.Context) {
 		c.Redirect(http.StatusMovedPermanently, "/preview/")
 	})
-	r.GET("/preview/*filepath", func(c *gin.Context) {
+	r.Any("/preview/*filepath", func(c *gin.Context) {
+		if c.Request.Header.Get("X-Preview-Backend") != "" {
+			handler.ProxyToBackend(c)
+			return
+		}
 		file := c.Param("filepath")
 		switch {
 		case file == "/api/object_info":

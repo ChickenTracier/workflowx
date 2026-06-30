@@ -49,6 +49,8 @@ wf/
 - **Cross-compile** — Pure Go SQLite driver, Makefile builds linux/darwin/windows
 - **Swagger** — Optional API docs, `make build DOCS=1` to include
 - **Workflow preview** — Live ComfyUI node-graph rendering embedded in workflow detail page (read-only LiteGraph canvas, no backend required)
+- **Remote backend connection** — Connect preview to any ComfyUI backend (Proxy via Go server or Direct with CORS), real-time execution status, Run/QueueFront buttons
+- **Hybrid preview popup** — Zoom to 90vw×90vh centered overlay with backdrop blur, no iframe reload
 - **Security redirect** — Configurable 301 redirect for unmatched routes (`security.redirect_enabled`)
 
 ## Quick Start

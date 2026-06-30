@@ -1,5 +1,40 @@
 # Changelog
 
+## v0.7.0 — Remote ComfyUI Backend Connection, Preview Enhancements
+
+### Remote ComfyUI Backend Connection
+- **URL input + Proxy/Direct selector** in `WorkflowPreview.vue`: connect preview to any remote ComfyUI backend
+- **Proxy mode**: all API calls routed through Go server (`X-Preview-Backend` header), no CORS needed
+- **Direct mode**: browser connects directly to ComfyUI, requires `--enable-cors-header` on backend
+- **Go reverse proxy** (`preview.go` `ProxyToBackend`): `httputil.ReverseProxy` with header/query stripping, WebSocket support
+- **`/preview/*` wildcard** changed to `r.Any` (supports all HTTP methods + WebSocket upgrade)
+- **`__backend` URL param** passed through iframe src to avoid race conditions with `window.parent`/`sessionStorage`
+- **Hybrid routing** (`api.ts`): `fetchApi` + `apiURL` + axios interceptor + fetch interceptor all aware of connection mode
+
+### Preview Toolbar & Run Buttons
+- **Wrapper page toolbar**: Run (▶) / Queue Front (▶▶) buttons, status dot, `#tstatus` live execution state
+- **`app.api` event listeners**: `execution_start`/`executing`/`progress`/`execution_success`/`execution_error` → real-time toolbar updates
+- **`queuePrompt` async handling**: `.then`/`.catch` with 15s timeout, error visibility
+- **`ProxyToBackend` server-side log**: `[proxy] POST /prompt → <backend>`
+
+### Preview QoL
+- **Chinese i18n** for all new UI strings: connect/disconnect/proxy/direct/warnings
+- **Zoom popup mode**: 90vw×90vh centered popup with backdrop blur, no iframe reload on toggle
+- **Preview Graph button moved** to top-left of cover image, no full-image dark overlay
+- **Direct mode warning popup**: HTTPS+non-local → glassmorphism popup with Cancel/OK
+- **Proxy mode warning popup**: same style, warns about real-time status
+- **Duplicate buttons removed**: minimize (redundant with zoom), wrapper page Disconnect (duplicate)
+- **English locale fix**: `likes`/`favorites`/`views` were incorrectly in Chinese
+
+### Hybrid Architecture — Local Direct vs Remote Proxy
+- **`isDirectMode()` / `getPreviewBackend()`** in `previewMode.ts`: URL param-based mode detection
+- **axios request/response interceptors**: auto-inject `X-Preview-Backend` for Proxy, mock errors for pure preview
+- **`sessionStorage` cleanup**: disconnected/refresh clears stale backend values
+
+### Server Fixes
+- **Proxy header cleanup**: `Add` → `Set`, skip `content-type`/`host`/`x-preview-backend`, strip `__backend` from forwarded query
+- **`inject()` condition relaxed**: only requires `w.app` + `loadGraphData`, not `_nodes`
+
 ## v0.6.5 — Workflow Preview, ComfyUI Frontend Embedding
 
 ### Server

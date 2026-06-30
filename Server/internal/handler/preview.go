@@ -2,8 +2,13 @@ package handler
 
 import (
 	"encoding/base64"
+	"encoding/json"
+	"log"
 	"net/http"
+	"net/http/httputil"
+	"net/url"
 	"os"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 )
@@ -25,12 +30,85 @@ func GetObjectInfo(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{})
 }
 
+func ProxyToBackend(c *gin.Context) {
+	backend := c.Request.Header.Get("X-Preview-Backend")
+	if backend == "" {
+		backend = c.Query("__backend")
+	}
+	if backend == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "missing backend"})
+		return
+	}
+
+	if strings.Contains(c.Request.URL.Path, "/prompt") && c.Request.Method == "POST" {
+		log.Printf("[proxy] POST /prompt → %s", backend)
+	}
+
+	target, err := url.Parse(strings.TrimRight(backend, "/"))
+	if err != nil {
+		c.JSON(http.StatusBadGateway, gin.H{"error": "invalid backend url"})
+		return
+	}
+
+	proxy := httputil.NewSingleHostReverseProxy(target)
+	proxy.Director = func(req *http.Request) {
+		req.URL.Scheme = target.Scheme
+		req.URL.Host = target.Host
+		path := strings.TrimPrefix(c.Request.URL.Path, "/preview")
+		req.URL.Path = path
+		req.URL.RawPath = ""
+		raw := strings.TrimPrefix(c.Request.URL.RawPath, "/preview")
+		if raw != "" && raw != path {
+			req.URL.RawPath = raw
+		}
+		q := c.Request.URL.Query()
+		q.Del("__backend")
+		req.URL.RawQuery = q.Encode()
+		req.Host = target.Host
+
+		for key, values := range c.Request.Header {
+			kl := strings.ToLower(key)
+			if kl == "x-preview-backend" || kl == "host" || kl == "content-type" {
+				continue
+			}
+			for _, v := range values {
+				req.Header.Set(key, v)
+			}
+		}
+	}
+
+	proxy.ModifyResponse = func(resp *http.Response) error {
+		resp.Header.Del("Access-Control-Allow-Origin")
+		resp.Header.Del("Access-Control-Allow-Methods")
+		resp.Header.Del("Access-Control-Allow-Headers")
+		return nil
+	}
+
+	proxy.ErrorHandler = func(w http.ResponseWriter, r *http.Request, err error) {
+		c.JSON(http.StatusBadGateway, gin.H{"error": "cannot connect to backend: " + err.Error()})
+	}
+
+	proxy.ServeHTTP(c.Writer, c.Request)
+}
+
 func PreviewWorkflow(c *gin.Context) {
 	b64 := c.Query("data")
+	backend := c.Query("backend")
+
 	jsonBytes, err := base64.StdEncoding.DecodeString(b64)
 	if err != nil {
 		c.String(http.StatusBadRequest, "invalid preview data")
 		return
+	}
+
+	backendJSON, _ := json.Marshal(backend)
+
+	previewSrc := "/preview/?preview=1"
+	if backend != "" {
+		previewSrc += "&__backend=" + url.QueryEscape(backend)
+	}
+	if c.Query("__direct") == "1" {
+		previewSrc += "&__direct=1"
 	}
 
 	htmlPage := `<!DOCTYPE html>
@@ -39,29 +117,291 @@ func PreviewWorkflow(c *gin.Context) {
 html,body{width:100%;height:100%;margin:0;background:#202020;overflow:hidden;font-family:system-ui,-apple-system,sans-serif}
 #loader{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;color:#999;font-size:14px;z-index:1000;background:#202020;transition:opacity .3s}
 #cui{width:100%;height:100%;border:none;display:none}
+#toolbar{position:fixed;top:0;left:0;right:0;z-index:2000;display:none;align-items:center;padding:6px 12px;background:#1a1a1a;border-bottom:1px solid #333}
+#toolbar .lgroup{display:flex;align-items:center;gap:8px;min-width:0;flex:1}
+#toolbar .cgroup{display:flex;align-items:center;gap:4px;flex-shrink:0}
+#toolbar .dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+#toolbar .dot.green{background:#4ade80}
+#toolbar .dot.red{background:#ef4444}
+#toolbar .dot.gray{background:#666}
+#toolbar .addr{color:#999;font-size:12px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#toolbar button{padding:4px 10px;border-radius:4px;border:1px solid #444;background:#333;color:#ccc;font-size:12px;cursor:pointer;transition:background .2s}
+#toolbar button:hover{background:#555}
+#toolbar button.run{background:#4ade80;border-color:#4ade80;color:#000}
+#toolbar button.run:hover{background:#22c55e}
+#toolbar button.qf{background:#a78bfa;border-color:#a78bfa;color:#000}
+#toolbar button.qf:hover{background:#8b5cf6}
+#toolbar button:disabled{opacity:.4;cursor:not-allowed}
 </style></head><body>
+<div id="toolbar">
+  <div class="lgroup">
+    <span class="dot gray" id="tdot"></span>
+    <span class="addr" id="taddr">` + strings.TrimPrefix(string(backendJSON), `"`) + `</span>
+  </div>
+  <div class="cgroup">
+    <button class="run" id="btnrun" disabled>▶ Run</button>
+    <button class="qf" id="btnqf" disabled>▶▶ Front</button>
+    <span id="tstatus" style="color:#9ca3af;font-size:11px;min-width:60px;text-align:center"></span>
+  </div>
+</div>
 <div id="loader">Loading preview...</div>
-<iframe id="cui" src="/preview/?preview=1"></iframe>
+<iframe id="cui" src="` + previewSrc + `"></iframe>
 <script type="application/json" id="wfdata">` + string(jsonBytes) + `</script>
 <script>
 var loader = document.getElementById("loader")
 var iframe = document.getElementById("cui")
 var data = JSON.parse(document.getElementById("wfdata").textContent)
+var backend = ` + string(backendJSON) + `
+var connected = false
+var injected = false
 var attempts = 0
+
+if (backend) {
+  window.__PREVIEW_BACKEND__ = backend
+  sessionStorage.setItem('preview_backend', backend)
+  console.log('[preview] SET __PREVIEW_BACKEND__ + sessionStorage:', backend)
+} else {
+  sessionStorage.removeItem('preview_backend')
+  window.__PREVIEW_BACKEND__ = null
+}
+
+function updateToolbar() {
+  var toolbar = document.getElementById("toolbar")
+  var dot = document.getElementById("tdot")
+  var addr = document.getElementById("taddr")
+  var status = document.getElementById("tstatus")
+  var btnRun = document.getElementById("btnrun")
+  var btnQf = document.getElementById("btnqf")
+
+  if (!backend) {
+    toolbar.style.display = 'none'
+    return
+  }
+  toolbar.style.display = 'flex'
+  addr.textContent = backend
+
+  if (status) status.textContent = ''
+
+  if (connected && injected) {
+    dot.className = 'dot green'
+    btnRun.disabled = false
+    btnQf.disabled = false
+    if (status) { status.textContent = 'Ready'; status.style.color = '#9ca3af' }
+  } else if (connected) {
+    dot.className = 'dot green'
+    btnRun.disabled = true
+    btnQf.disabled = true
+  } else {
+    dot.className = 'dot red'
+    btnRun.disabled = true
+    btnQf.disabled = true
+  }
+}
+
+function registerExecEvents(w) {
+  var api = w.app.api
+  if (!api) { console.warn('[preview] api not available for events'); return }
+
+  function setStatus(txt, color) {
+    var s = document.getElementById('tstatus')
+    if (!s) return
+    s.textContent = txt
+    if (color) s.style.color = color
+  }
+
+  try {
+    api.addEventListener('status', function(ev) {
+      var st = ev.detail
+      if (!st) return
+      var pending = st.exec_info ? st.exec_info.queue_remaining : undefined
+      if (typeof pending === 'number') {
+        setStatus('Queue: ' + pending, '#fbbf24')
+      }
+    })
+
+    api.addEventListener('execution_start', function(ev) {
+      console.log('[preview] execution_start:', ev.detail)
+      setStatus('Running...', '#60a5fa')
+      var dot = document.getElementById('tdot')
+      if (dot) dot.className = 'dot green'
+    })
+
+    api.addEventListener('executing', function(ev) {
+      var nodeId = ev.detail
+      if (nodeId) {
+        var w2 = iframe.contentWindow
+        if (w2 && w2.app && w2.app.graph) {
+          var node = w2.app.graph._nodes_by_id[nodeId]
+          if (node && node.title) setStatus('Exec: ' + node.title, '#60a5fa')
+          else if (node) setStatus('Exec: node ' + nodeId, '#60a5fa')
+        }
+      }
+    })
+
+    api.addEventListener('progress', function(ev) {
+      var p = ev.detail
+      if (p && p.value !== undefined && p.max !== undefined) {
+        setStatus('Running ' + Math.round(p.value * 100 / p.max) + '%', '#60a5fa')
+      }
+    })
+
+    api.addEventListener('execution_success', function(ev) {
+      console.log('[preview] execution_success:', ev.detail)
+      setStatus('Done', '#4ade80')
+      var dot = document.getElementById('tdot')
+      if (dot) dot.className = 'dot green'
+      setTimeout(function() {
+        var s = document.getElementById('tstatus')
+        if (s && s.textContent === 'Done') { s.textContent = 'Ready'; s.style.color = '#9ca3af' }
+      }, 4000)
+    })
+
+    api.addEventListener('execution_error', function(ev) {
+      console.error('[preview] execution_error:', ev.detail)
+      setStatus('Error', '#ef4444')
+      var dot = document.getElementById('tdot')
+      if (dot) dot.className = 'dot red'
+      if (ev.detail) showWarning('Execution error: ' + JSON.stringify(ev.detail).slice(0, 200))
+    })
+  } catch(e) {
+    console.warn('[preview] event registration failed:', e)
+  }
+}
+
+document.getElementById("btnrun").onclick = function() {
+  var w = iframe.contentWindow
+  console.log('[preview] btnrun clicked')
+  if (!w || !w.app || typeof w.app.queuePrompt !== 'function') {
+    showWarning('App not ready')
+    return
+  }
+  var s = document.getElementById('tstatus')
+  if (s) { s.textContent = 'Queueing...'; s.style.color = '#fbbf24' }
+  var timed = false
+  var t = setTimeout(function() {
+    timed = true
+    console.warn('[preview] queuePrompt timed out after 15s')
+    showWarning('Queue timed out — check backend is running')
+  }, 15000)
+  var p = w.app.queuePrompt(0)
+  if (p && typeof p.then === 'function') {
+    p.then(function(r) {
+      clearTimeout(t)
+      if (timed) return
+      console.log('[preview] queuePrompt resolved:', r)
+      if (r === false) { showWarning('Queue busy, already processing'); if (s) { s.textContent = 'Busy'; s.style.color = '#fbbf24' } }
+    }).catch(function(e) {
+      clearTimeout(t)
+      console.error('[preview] queuePrompt rejected:', e)
+      showWarning('Queue failed: ' + (e.message || String(e)))
+      if (s) { s.textContent = 'Error'; s.style.color = '#ef4444' }
+    })
+  } else {
+    console.log('[preview] queuePrompt returned:', p)
+  }
+}
+
+document.getElementById("btnqf").onclick = function() {
+  var w = iframe.contentWindow
+  console.log('[preview] btnqf clicked')
+  if (!w || !w.app || typeof w.app.queuePrompt !== 'function') {
+    showWarning('App not ready')
+    return
+  }
+  var s = document.getElementById('tstatus')
+  if (s) { s.textContent = 'Queueing (front)...'; s.style.color = '#fbbf24' }
+  var timed = false
+  var t = setTimeout(function() {
+    timed = true
+    console.warn('[preview] queuePrompt timed out after 15s')
+    showWarning('Queue timed out — check backend is running')
+  }, 15000)
+  var p = w.app.queuePrompt(-1)
+  if (p && typeof p.then === 'function') {
+    p.then(function(r) {
+      clearTimeout(t)
+      if (timed) return
+      console.log('[preview] queuePrompt resolved:', r)
+      if (r === false) { showWarning('Queue busy, already processing'); if (s) { s.textContent = 'Busy'; s.style.color = '#fbbf24' } }
+    }).catch(function(e) {
+      clearTimeout(t)
+      console.error('[preview] queuePrompt rejected:', e)
+      showWarning('Queue failed: ' + (e.message || String(e)))
+      if (s) { s.textContent = 'Error'; s.style.color = '#ef4444' }
+    })
+  } else {
+    console.log('[preview] queuePrompt returned:', p)
+  }
+}
+
+// btndisc removed — handled by WorkflowPreview.vue disconnect button
 
 function inject() {
   attempts++
   try {
     var w = iframe.contentWindow
     if (!w || !w.document) { retry(); return }
-    if (!w.app || !w.app.graph || !w.app.graph._nodes) { retry(); return }
+    if (!w.app) { retry(); return }
     if (typeof w.app.loadGraphData !== 'function') { retry(); return }
 
+    console.log('[preview] inject: graph ready, loading graph data')
     w.app.loadGraphData(JSON.parse(JSON.stringify(data)))
+    injected = true
+    if (backend) connected = true
     iframe.style.display = 'block'
     loader.style.opacity = '0'
     setTimeout(function(){ loader.style.display = 'none' }, 400)
+    updateToolbar()
+    if (backend) {
+      console.log('[preview] registering exec events')
+      var fetchStr = String(w.fetch)
+      var isMocked = fetchStr.indexOf('PASS') > -1 || fetchStr.indexOf('__PREVIEW_BACKEND__') > -1
+      console.log('[preview] iframe fetch mocked:', isMocked, '— backend in interceptor:', fetchStr.indexOf('__PREVIEW_BACKEND__') > -1 ? 'YES (will bypass)' : 'NO')
+      if (isMocked && fetchStr.indexOf('__PREVIEW_BACKEND__') === -1) {
+        console.error('[preview] INTERCEPTOR DID NOT DETECT BACKEND — fetching will be mocked!')
+        showWarning('Preview: backend not detected by interceptor. Try refreshing.')
+      }
+      setTimeout(checkNodes, 2000)
+      setTimeout(function() { registerExecEvents(w) }, 3000)
+    }
   } catch(e) { retry() }
+}
+
+function extractClassTypes(obj, seen) {
+  if (!obj || typeof obj !== 'object') return
+  if (Array.isArray(obj)) { obj.forEach(function(v) { extractClassTypes(v, seen) }); return }
+  if (obj.class_type) seen.add(obj.class_type)
+  Object.keys(obj).forEach(function(k) { extractClassTypes(obj[k], seen) })
+}
+
+function checkNodes() {
+  if (!backend) return
+  fetch('/preview/api/object_info', { headers: { 'X-Preview-Backend': backend } })
+    .then(function(r) { return r.json() })
+    .then(function(objInfo) {
+      var classTypes = new Set()
+      extractClassTypes(data, classTypes)
+      var missing = []
+      classTypes.forEach(function(ct) {
+        if (!objInfo[ct]) missing.push(ct)
+      })
+      if (missing.length > 0) {
+        showWarning('Missing nodes on remote: ' + missing.join(', '))
+      }
+    })
+    .catch(function(e) {
+      showWarning('Cannot check nodes: ' + (e.message || 'connection failed'))
+    })
+}
+
+function showWarning(msg) {
+  var w = document.getElementById('warn')
+  if (w) { w.textContent = msg; w.style.display = 'block'; return }
+  var el = document.createElement('div')
+  el.id = 'warn'
+  el.style.cssText = 'position:fixed;top:40px;left:12px;z-index:2001;padding:6px 12px;background:#7c2d12;color:#fca5a5;font-size:12px;border-radius:4px;max-width:400px;display:block'
+  el.textContent = msg
+  document.body.appendChild(el)
 }
 
 function retry() {
@@ -69,9 +409,11 @@ function retry() {
   else {
     iframe.style.display = 'block'
     loader.innerHTML = '<span style="color:#888">Preview loaded</span>'
+    updateToolbar()
   }
 }
 
+updateToolbar()
 iframe.onload = function() { setTimeout(inject, 600) }
 </script>
 </body></html>`

@@ -450,9 +450,7 @@ Civitai 模型版本详情
 
 ### `GET /api/v1/preview/workflow?data=<base64>`
 
-
-
-返回一个 HTML wrapper 页面，嵌入 ComfyUI 前端 enums，以只读模式渲染工作流节点图。
+返回一个 HTML wrapper 页面，嵌入 ComfyUI 前端，以只读模式渲染工作流节点图。
 
 **请求**:
 
@@ -462,26 +460,44 @@ Query 参数:
 | 参数 | 类型 | 必填 | 说明 |
 |------|------|------|------|
 | `data` | string | ✅ | Workflow JSON 的 Base64 编码（UTF-8） |
+| `backend` | string | 否 | 远程 ComfyUI 后端地址，如 `http://192.168.1.14:8188` |
 
-**返回**: `text/html` — 包装页 HTML
+**返回**: `text/html` — 包装页 HTML，包含工具栏（Run/QueueFront/状态指示）和 iframe
 
-预览页内嵌的 ComfyUI 前端通过 `?preview=1` URL 参数启动，自动启用以下模式：
-- WebSocket 禁用（不可执行）
-- 所有后端 API 调用在客户端 Mock
+### Remote Backend Connection
+
+包装页通过 `backend` 参数连接远程 ComfyUI 后端：
+
+| 模式 | 触发条件 | 说明 |
+|------|---------|------|
+| **Proxy** (默认) | `?backend=<url>` | API 调用经 Go 服务器代理，`X-Preview-Backend` 头路由，零 CORS 要求 |
+| **Direct** | `?backend=<url>&__direct=1` | 浏览器直连 ComfyUI，需后端启动 `--enable-cors-header` |
+
+预览页内嵌的 ComfyUI 前端通过 `?preview=1` URL 参数启动：
+- WebSocket 禁用（无 backend 时）；有 backend 时通过 Go 代理或直连转发
+- 无 backend 时所有 API 调用在客户端 Mock
 - UI 精简（无 sidebar、tabs、actionbar）
 - localStorage 持久化关闭
 
+### Proxy Reverse Proxy
+
+`/preview/*filepath`（`r.Any`）检测 `X-Preview-Backend` 请求头 → `httputil.ReverseProxy` 转发：
+- 剥离 `/preview` 前缀，转发请求体、方法、headers 到远程 ComfyUI
+- 自动处理 WebSocket 升级（`Upgrade: websocket`）
+- 过滤 `content-type`/`host`/`x-preview-backend`，去掉 `__backend` 查询参数
+- 服务端日志：`[proxy] POST /prompt → <backend>`
+
 ### ComfyUI 前端静态文件
 
-以下端点由预览系统内部使用，为嵌入的 ComfyUI 前端提供支持：
+以下端点由预览系统内部使用：
 
 | Method | Path | Description |
 |--------|------|-------------|
 | GET | `/object_info` | ComfyUI 节点类型定义（JSON，~1.2MB） |
 | GET | `/preview/*` | ComfyUI 前端静态文件（JS/CSS/HTML） |
-| GET | `/preview/api/object_info` | 同上（相对路径版本） |
-| GET | `/preview/api/userdata` | 返回 `[]`（文件列表 mock） |
-| GET | `/preview/user.css` | 返回空 CSS（静默 legacy `<link>` 404） |
+| GET | `/preview/api/object_info` | 代理模式：转发到远程获取；无 backend：本地缓存 |
+| GET | `/preview/api/userdata` | 返回 `[]`（mock） |
+| GET | `/preview/user.css` | 返回空 CSS |
 | GET | `/preview/?preview=1` | 预览模式启动页面 |
 | GET | `/system_stats` | 返回 `{"system": {}}`（mock） |
 | GET | `/api/experiments` | 返回 `{}`（mock） |

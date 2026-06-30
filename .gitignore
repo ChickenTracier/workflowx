@@ -15,6 +15,7 @@ build/
 Server_backup_*
 Client_Desktop_backup_*
 TODO.md
+*.mmd
 *output*
 
 

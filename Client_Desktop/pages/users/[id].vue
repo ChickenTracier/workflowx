@@ -52,6 +52,8 @@
 </template>
 
 <script setup lang="ts">
+import { useLocale } from '~/composables/useLocale'
+
 const { t } = useLocale()
 const route = useRoute()
 const api = useAPI()
@@ -115,7 +117,7 @@ async function fetchFavorites() {
   finally { loadingFavorites.value = false }
 }
 
-useHead({ title: user.value ? `${user.value.username} - WF` : t('profile.title') + ' - WF' })
+useHead(() => ({ title: user.value ? `${user.value.username} - WF` : t('profile.title') + ' - WF' }))
 onMounted(async () => {
   await fetchProfile()
   if (user.value) {

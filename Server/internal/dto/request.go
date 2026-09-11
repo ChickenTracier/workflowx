@@ -18,6 +18,11 @@ type UpdateProfileRequest struct {
 	Bio       string `json:"bio"`
 }
 
+type ChangePasswordRequest struct {
+	OldPassword string `json:"old_password" binding:"required"`
+	NewPassword string `json:"new_password" binding:"required,min=6,max=128"`
+}
+
 type CreateWorkflowRequest struct {
 	Title        string                 `json:"title" binding:"required,max=256"`
 	Description  string                 `json:"description"`

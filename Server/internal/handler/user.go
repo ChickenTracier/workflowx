@@ -77,11 +77,12 @@ func (h *UserHandler) GetUserWorkflows(c *gin.Context) {
 
 	isPublic := true
 	params := repository.WorkflowListParams{
-		Page:     page,
-		PageSize: pageSize,
-		UserID:   uint(id),
-		Sort:     "newest",
-		IsPublic: &isPublic,
+		Page:          page,
+		PageSize:      pageSize,
+		UserID:        uint(id),
+		Sort:          "newest",
+		IsPublic:      &isPublic,
+		ExcludeHidden: true,
 	}
 
 	workflows, total, err := h.workflowRepo.List(params)
@@ -178,6 +179,9 @@ func (h *UserHandler) UpdateProfile(c *gin.Context) {
 		}
 		user.Username = username
 	}
+
+	bio := c.PostForm("bio")
+	user.Bio = bio
 
 	file, err := c.FormFile("avatar")
 	if err == nil {

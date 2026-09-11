@@ -81,6 +81,14 @@ func (h *WorkflowHandler) GetByID(c *gin.Context) {
 		return
 	}
 
+	if w.IsHidden {
+		userID := middleware.GetUserID(c)
+		if userID == 0 || userID != w.UserID {
+			app.Error(c, http.StatusNotFound, errcode.ErrorNotFound)
+			return
+		}
+	}
+
 	var isLiked, isStarred bool
 	if userID := middleware.GetUserID(c); userID > 0 {
 		isLiked, _ = h.workflowService.IsLiked(userID, uint(id))
@@ -215,12 +223,13 @@ func (h *WorkflowHandler) List(c *gin.Context) {
 	isPublic := true
 
 	params := repository.WorkflowListParams{
-		Page:     page,
-		PageSize: pageSize,
-		Category: category,
-		Search:   search,
-		Sort:     sort,
-		IsPublic: &isPublic,
+		Page:          page,
+		PageSize:      pageSize,
+		Category:      category,
+		Search:        search,
+		Sort:          sort,
+		IsPublic:      &isPublic,
+		ExcludeHidden: true,
 	}
 
 	workflows, total, err := h.workflowService.List(params)

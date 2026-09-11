@@ -2,7 +2,7 @@
   <nav class="flex items-center justify-between h-16 px-4 border-b border-gray-800 bg-gray-950/80 backdrop-blur sticky top-0 z-50 gap-4">
     <div class="flex items-center gap-8">
       <NuxtLink to="/" class="flex items-center shrink-0">
-        <img src="/favicon.png" alt="WF" class="h-10 w-10" />
+        <img src="/favicon.png" alt="WorkflowX" class="h-10 w-10" />
       </NuxtLink>
       <div class="hidden sm:flex gap-4">
         <NuxtLink to="/models" class="text-sm text-gray-300 hover:text-white transition-colors">
@@ -99,7 +99,9 @@
 </template>
 
 <script setup lang="ts">
-const { t } = useLocale()
+import { useLocale } from '~/composables/useLocale'
+
+const { t, setLocale } = useLocale()
 
 const route = useRoute()
 const token = useCookie('token')
@@ -123,7 +125,10 @@ async function fetchUser() {
   try {
     const api = useAPI()
     const res = await api.me()
-    if (res.code === 0) user.value = res.data
+    if (res.code === 0) {
+      user.value = res.data
+      if (res.data.preferred_language) setLocale(res.data.preferred_language)
+    }
     else { token.value = null; user.value = null }
   } catch { token.value = null; user.value = null }
 }

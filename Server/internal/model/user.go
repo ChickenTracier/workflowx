@@ -15,6 +15,9 @@ type User struct {
 	AvatarURL        string         `gorm:"type:text" json:"avatar_url,omitempty"`
 	Bio              string         `gorm:"type:text" json:"bio,omitempty"`
 	Role             string         `gorm:"size:16;default:user" json:"role"`
+	IsBanned         bool           `gorm:"default:false" json:"is_banned"`
+	BannedAt         *time.Time     `json:"banned_at,omitempty"`
+	BannedReason     string         `gorm:"type:text" json:"banned_reason,omitempty"`
 	PrivateFavorites  bool           `gorm:"default:false" json:"private_favorites"`
 	PreferredLanguage string         `gorm:"size:8;default:en" json:"preferred_language"`
 	CreatedAt        time.Time      `json:"created_at"`

@@ -35,7 +35,7 @@
             <div class="flex items-center gap-2 mb-2">
               <span class="px-2 py-0.5 text-xs rounded-full bg-purple-600/20 text-purple-400 border border-purple-600/30">{{ m.modelType }}</span>
               <span class="text-sm text-white truncate flex-1" :title="m.modelName">{{ m.modelName }}</span>
-              <span class="text-xs text-gray-500">Node #{{ m.nodeID }}</span>
+              <span class="text-xs text-gray-500">{{ t('workflows.node') }} #{{ m.nodeID }}</span>
             </div>
             <!-- Search input -->
             <div class="relative">
@@ -133,6 +133,8 @@
 </template>
 
 <script setup lang="ts">
+import { useLocale } from '~/composables/useLocale'
+
 const { t } = useLocale()
 const api = useAPI()
 const imageProxy = useImageProxy()

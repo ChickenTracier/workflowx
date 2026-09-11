@@ -1,4 +1,4 @@
-import { translateServerError } from './useLocale'
+import { translateServerError, useLocale } from './useLocale'
 
 interface Toast {
   id: number
@@ -26,6 +26,7 @@ function dismiss(id: number) {
 }
 
 export function useToast() {
+  const { locale } = useLocale()
   return {
     toasts: readonly(toasts),
     success: (msg: string) => addToast('success', msg),
@@ -36,7 +37,7 @@ export function useToast() {
         || lower.includes('read image failed')) {
         msg = 'Internal error'
       }
-      const translated = translateServerError(msg) || msg
+      const translated = translateServerError(msg, locale.value) || msg
       const display = code ? `${translated} [${code}]` : translated
       addToast('error', display)
     },

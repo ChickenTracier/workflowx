@@ -20,10 +20,11 @@ type CivitaiHandler struct {
 	civitaiService  *service.CivitaiService
 	authService     *service.AuthService
 	favoriteRepo    *repository.CivitaiFavoriteRepo
+	modelBlockRepo  *repository.ModelBlockRepo
 }
 
-func NewCivitaiHandler(civitaiService *service.CivitaiService, authService *service.AuthService, favoriteRepo *repository.CivitaiFavoriteRepo) *CivitaiHandler {
-	return &CivitaiHandler{civitaiService: civitaiService, authService: authService, favoriteRepo: favoriteRepo}
+func NewCivitaiHandler(civitaiService *service.CivitaiService, authService *service.AuthService, favoriteRepo *repository.CivitaiFavoriteRepo, modelBlockRepo *repository.ModelBlockRepo) *CivitaiHandler {
+	return &CivitaiHandler{civitaiService: civitaiService, authService: authService, favoriteRepo: favoriteRepo, modelBlockRepo: modelBlockRepo}
 }
 
 // SearchModels godoc
@@ -38,6 +39,27 @@ func NewCivitaiHandler(civitaiService *service.CivitaiService, authService *serv
 // @Param        limit query int false "Results per page" default(20)
 // @Success      200  {object} app.Response{data=service.CivitaiSearchResult}
 // @Router       /models/search [get]
+func (h *CivitaiHandler) filterBlockedModels(items []service.CivitaiModel) []service.CivitaiModel {
+	if h.modelBlockRepo == nil || len(items) == 0 {
+		return items
+	}
+	blockedIDs, err := h.modelBlockRepo.GetAllModelIDs()
+	if err != nil {
+		return items
+	}
+	blocked := make(map[int]bool, len(blockedIDs))
+	for _, id := range blockedIDs {
+		blocked[id] = true
+	}
+	filtered := make([]service.CivitaiModel, 0, len(items))
+	for _, item := range items {
+		if !blocked[item.ID] {
+			filtered = append(filtered, item)
+		}
+	}
+	return filtered
+}
+
 func (h *CivitaiHandler) SearchModels(c *gin.Context) {
 	result, err := h.civitaiService.SearchModels(service.ModelSearchParams{
 		Query:  c.Query("query"),
@@ -52,6 +74,7 @@ func (h *CivitaiHandler) SearchModels(c *gin.Context) {
 		return
 	}
 
+	result.Items = h.filterBlockedModels(result.Items)
 	app.Success(c, result)
 }
 
@@ -74,6 +97,13 @@ func (h *CivitaiHandler) GetModel(c *gin.Context) {
 	if err != nil {
 		app.Error(c, http.StatusInternalServerError, errcode.ErrorInternal, err.Error())
 		return
+	}
+
+	if h.modelBlockRepo != nil {
+		if _, err := h.modelBlockRepo.FindByModelID(id); err == nil {
+			app.Error(c, http.StatusNotFound, errcode.ErrorNotFound)
+			return
+		}
 	}
 
 	app.Success(c, model)

@@ -68,13 +68,15 @@ func (r *WorkflowRepo) Delete(id uint) error {
 }
 
 type WorkflowListParams struct {
-	Page      int
-	PageSize  int
-	Category  string
-	Search    string
-	UserID    uint
-	Sort      string
-	IsPublic  *bool
+	Page          int
+	PageSize      int
+	Category      string
+	Search        string
+	UserID        uint
+	Sort          string
+	IsPublic      *bool
+	IsHidden      *bool
+	ExcludeHidden bool
 }
 
 func (r *WorkflowRepo) List(params WorkflowListParams) ([]model.Workflow, int64, error) {
@@ -82,6 +84,12 @@ func (r *WorkflowRepo) List(params WorkflowListParams) ([]model.Workflow, int64,
 
 	if params.IsPublic != nil {
 		query = query.Where("is_public = ?", *params.IsPublic)
+	}
+	if params.ExcludeHidden {
+		query = query.Where("is_hidden = ?", false)
+	}
+	if params.IsHidden != nil {
+		query = query.Where("is_hidden = ?", *params.IsHidden)
 	}
 	if params.UserID > 0 {
 		query = query.Where("user_id = ?", params.UserID)
@@ -113,4 +121,10 @@ func (r *WorkflowRepo) List(params WorkflowListParams) ([]model.Workflow, int64,
 	var workflows []model.Workflow
 	err := query.Order(order).Offset(offset).Limit(params.PageSize).Find(&workflows).Error
 	return workflows, total, err
+}
+
+func (r *WorkflowRepo) CountAll() (int64, error) {
+	var count int64
+	err := r.db.Model(&model.Workflow{}).Count(&count).Error
+	return count, err
 }

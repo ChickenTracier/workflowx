@@ -1,5 +1,57 @@
 # Changelog
 
+## v0.7.4 — Reactive Localization & Safe AI Summaries
+
+- **SSR-safe locale state**: locale now uses request-scoped Nuxt state with cookie persistence, `Accept-Language` fallback, and one-time `localStorage` migration
+- **Global account preference**: authenticated users' `preferred_language` is applied during the shared user bootstrap instead of only after opening Settings
+- **Reliable language saves**: failed preference updates roll back the local locale and show an error instead of leaving client and server state inconsistent
+- **Reactive metadata**: model, workflow, settings, and profile page titles now update immediately when the language changes
+- **Localized AI sections**: `AI Summary`, `Tag`, and `Related Links` headings switch languages at the Markdown-token level without modifying code blocks or ordinary content
+- **Safe summary rendering**: AI Markdown and original Civitai descriptions are sanitized with DOMPurify before `v-html`
+- **Route-safe model summaries**: model details and summaries reload when a reused route changes model ID, preventing stale content
+- **ALTCHA localization**: login and registration widgets load English and Simplified Chinese packs and follow the active locale through the `language` attribute
+- **UI translation cleanup**: preview controls/errors, workflow search titles, upload node labels, language save errors, and AI/original toggle labels are localized
+- **Runtime import fix**: all `useLocale` consumers use explicit imports, avoiding production SSR failures when Nuxt omits the composable auto-import
+
+## v0.7.3 — Async Summarization, Profile, i18n
+
+- **Async AI summarization**: POST returns 202 immediately with pending status; background goroutine processes Chat calls; frontend polls every 3s; Ant Design notification on completion
+- **Status tracking**: `model_summaries.status` field (pending/processing/completed/failed); generating indicator in list; failed state handling
+- **Profile page**: Vben profile tabs hooked to Go backend: basic info (username/bio/language), security (email verification with resend/verify), password change (old/new/confirm → `PATCH /auth/password`)
+- **Self-service password change**: `PATCH /auth/password` endpoint (bcrypt verify old → hash new)
+- **Bio field**: `POST /auth/profile` now supports `bio` form field
+- **Admin i18n**: ~70 keys each in zh-CN/en-US for all admin views (dashboard/users/workflows/models/profile); Vben language switcher auto-applies
+- **Hidden workflow/model protection**: `GET /workflows/:id` returns 404 for hidden workflows (owner can still access); `GET /models/:id` returns 404 for blocked models; public listings exclude hidden workflows
+- **Session-aware translation**: English summary now translates zh output within the same AstrBot session (AI sees context)
+- **Model summary dark mode**: `bg-card`/`text-card-foreground`/`dark:prose-invert` for Markdown readability
+
+## v0.7.2 — Admin Panel & AstrBot Integration
+
+### API Changes
+- **AstrBot chat rewrite**: switched from OpenAI-format `{messages:[{role,content}]}` to AstrBot-native SSE format `{username, message, config_id, config_name, enable_streaming}`, with `type: "plain"` event parsing
+- **Config-driven persona**: removed `persona <Descriptor>` workaround; `config_id` + `config_name` passed directly in chat body; persona per config handled by AstrBot
+- **Config list proxy**: `GET /api/v1/admin/astrbot/configs` → AstrBot `GET /api/v1/config-profiles` → returns `[{id, name, path}]`
+- **Public AI summary API**: `GET /api/v1/models/:id/summary` (no auth), returns `{summary_text, summary_text_en}`
+
+### Admin Panel
+
+- **Admin panel**: Vue Vben Admin v5 (Ant Design Vue) at `Admin/`, with JWT auth + role check (`role=admin`)
+- **User management**: admin list/delete/ban/unban users, edit username, reset password
+- **Workflow management**: admin list (incl. private)/delete/hide workflows, hidden workflows excluded from public listing
+- **Model management**: admin block/unblock CivitAI models (filtered from search), AI summarization via AstrBot
+- **AstrBot integration**: config-backed (`username`, `config_id`, `config_name`), persona switch via `persona <Descriptor>` chat command, SSE-parsed bilingual summarization (zh/en), Markdown output rendered with `marked`
+- **Public AI summary API**: `GET /api/v1/models/:id/summary` — no auth required, returns `{summary_text, summary_text_en}`
+- **DB migration**: new `model_blocks` and `model_summaries` tables; `users.is_banned` / `workflows.is_hidden` columns
+- **ALTCHA on admin login**: same Nuxt-client flow, dark-themed widget centered above Remember Me
+
+## v0.7.1 — Documentation
+
+- **VitePress docs**: user-facing docs at `/docs` and developer docs at `/dev`, both bilingual (zh-CN / en)
+- **Two-instance architecture**: independent VitePress configurations with `locales` i18n and language switcher
+- **Integrated deployment**: docs built on `build:before` hook, copied into `.output/public/`, served from same Nitro server with SPA fallback handler
+- **Cross-linking**: navbar links between user docs and developer docs via `SITE_URL` env variable
+- **`@types/node`** added for IDE support in VitePress configs
+
 ## v0.7.0 — Remote ComfyUI Backend Connection, Preview Enhancements
 
 ### Remote ComfyUI Backend Connection
@@ -132,7 +184,7 @@ Built from source at `frontend/` (Comfy-Org/ComfyUI_frontend v1.47.3). Key modif
 - 12 pages converted from inline error to toast
 
 #### UI
-- **Favicon**: `favicon.ico` + `favicon.png` replaces "WF" NavBar text
+- **Favicon**: `favicon.ico` + `favicon.png` replaces "WorkflowX" NavBar text
 
 ## v0.5.5 — Config Reload, User Profiles, i18n, Bug Fixes
 

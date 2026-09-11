@@ -118,7 +118,7 @@ func (h *ImageHandler) serveOrFetch(c *gin.Context, rawURL string, allowFetch bo
 		app.Error(c, http.StatusInternalServerError, errcode.ErrorInternal, "create request failed")
 		return
 	}
-	req.Header.Set("User-Agent", "WF-Server/1.0")
+	req.Header.Set("User-Agent", "WorkflowX/1.0")
 
 	h.mu.RLock()
 	resp, err := h.client.Do(req)

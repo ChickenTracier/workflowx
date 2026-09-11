@@ -75,7 +75,7 @@
         </div>
 
         <div class="p-4 rounded-xl bg-gray-900 border border-gray-800">
-          <h3 class="text-sm font-semibold text-gray-300 mb-4">Language / 语言</h3>
+          <h3 class="text-sm font-semibold text-gray-300 mb-4">{{ t('settings.language') }}</h3>
           <div class="flex gap-2">
             <button
               @click="setLang('en')"
@@ -100,6 +100,8 @@
 </template>
 
 <script setup lang="ts">
+import { useLocale } from '~/composables/useLocale'
+
 const api = useAPI()
 const token = useCookie('token')
 const config = useRuntimeConfig()
@@ -127,9 +129,6 @@ async function fetchUser() {
     const res = await api.me()
     if (res.code === 0) {
       user.value = res.data
-      if (res.data.preferred_language) {
-        setLocale(res.data.preferred_language)
-      }
     }
   } catch { /* ignore */ }
   loading.value = false
@@ -177,12 +176,19 @@ async function toggleFavorites() {
 }
 
 async function setLang(lang: string) {
+  const previous = locale.value
   setLocale(lang)
-  if (token.value) {
-    await api.updateSettings({ preferred_language: lang })
+  if (!token.value) return
+  try {
+    const res = await api.updateSettings({ preferred_language: lang })
+    if (res.code !== 0) throw new Error(res.message)
+    user.value = res.data
+  } catch (e: any) {
+    setLocale(previous)
+    toast.error(e.message || t('settings.languageSaveFailed'))
   }
 }
 
-useHead({ title: t('settings.title') + ' - WF' })
+useHead(() => ({ title: t('settings.title') + ' - WF' }))
 onMounted(fetchUser)
 </script>

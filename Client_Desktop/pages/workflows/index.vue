@@ -34,6 +34,8 @@
 </template>
 
 <script setup lang="ts">
+import { useLocale } from '~/composables/useLocale'
+
 const { t } = useLocale()
 const route = useRoute()
 const api = useAPI()
@@ -45,7 +47,11 @@ const items = ref<any[]>([])
 const loading = ref(false)
 const error = ref('')
 
-useHead({ title: search.value ? `Search: ${search.value} - ${t('workflows.title')} - WF` : `${t('workflows.title')} - WF` })
+useHead(() => ({
+  title: search.value
+    ? `${t('workflows.search')}: ${search.value} - ${t('workflows.title')} - WF`
+    : `${t('workflows.title')} - WF`,
+}))
 
 async function fetchData() {
   loading.value = true

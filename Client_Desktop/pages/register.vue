@@ -45,7 +45,8 @@
 	); --altcha-input-background-color: light-dark(oklch(100% 0.00011 271.152),oklch(25.197% 0.00003 271.152));"
           auto="off"
           display="standard"
-          configuration='{"hideLogo": true, "validationMessage": "Do not interrupt the bot"}'
+          :configuration="altchaConfiguration"
+          :language="locale === 'zh' ? 'zh-cn' : 'en'"
           ref="altchaRef"
           type="checkbox"
           workers="4"
@@ -71,6 +72,9 @@
 
 <script setup lang="ts">
 import 'altcha'
+import 'altcha/i18n/en'
+import 'altcha/i18n/zh-cn'
+import { useLocale } from '~/composables/useLocale'
 import type { WidgetAttributes } from 'altcha/types'
 import type { DefineComponent } from 'vue'
 
@@ -81,7 +85,7 @@ declare module 'vue' {
   }
 }
 
-const { t } = useLocale()
+const { t, locale } = useLocale()
 const api = useAPI()
 const toast = useToast()
 const config = useRuntimeConfig()
@@ -94,6 +98,10 @@ const altchaRef = ref<any>(null)
 const formRef = ref<HTMLFormElement | null>(null)
 
 const altchaChallengeUrl = computed(() => `${config.public.apiBase}/auth/altcha-challenge`)
+const altchaConfiguration = computed(() => JSON.stringify({
+  hideLogo: true,
+  validationMessage: t('auth.altchaValidation'),
+}))
 
 async function initAltcha() {
   let enabled = false

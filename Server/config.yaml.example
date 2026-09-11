@@ -47,7 +47,7 @@ smtp:
   username: ""
   password: ""
   from: ""
-  from_name: "WF Server"
+  from_name: "WorkflowX"
 
 altcha:
   enabled: false
@@ -57,3 +57,9 @@ altcha:
 security:
   redirect_enabled: false
   redirect_url: ""
+
+astrbot:
+  base_url: ""
+  api_key: ""
+  username: "workflowx-admin"
+  timeout: 60

@@ -17,6 +17,7 @@ type Config struct {
 	SMTP      SMTPConfig      `mapstructure:"smtp"`
 	Altcha    AltchaConfig    `mapstructure:"altcha"`
 	Security  SecurityConfig  `mapstructure:"security"`
+	Astrbot   AstrbotConfig   `mapstructure:"astrbot"`
 }
 
 type ServerConfig struct {
@@ -92,6 +93,13 @@ type AltchaConfig struct {
 type SecurityConfig struct {
 	RedirectEnabled bool   `mapstructure:"redirect_enabled"`
 	RedirectURL     string `mapstructure:"redirect_url"`
+}
+
+type AstrbotConfig struct {
+	BaseURL  string `mapstructure:"base_url"`
+	APIKey   string `mapstructure:"api_key"`
+	Username string `mapstructure:"username"`
+	Timeout  int    `mapstructure:"timeout"`
 }
 
 func Load(path string) (*Config, error) {

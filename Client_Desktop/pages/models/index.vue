@@ -41,6 +41,8 @@
 </template>
 
 <script setup lang="ts">
+import { useLocale } from '~/composables/useLocale'
+
 const { t } = useLocale()
 
 const route = useRoute()
@@ -55,8 +57,11 @@ const loadingMore = ref(false)
 const error = ref('')
 const nextCursor = ref('')
 
-if (search.value) useHead({ title: `${t('nav.search')}: ${search.value} - ${t('models.title')} - WF` })
-else useHead({ title: `${t('models.title')} - WF` })
+useHead(() => ({
+  title: search.value
+    ? `${t('models.search')}: ${search.value} - ${t('models.title')} - WF`
+    : `${t('models.title')} - WF`,
+}))
 
 async function fetchData() {
   loading.value = true

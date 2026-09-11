@@ -1,4 +1,4 @@
-# WF — ComfyUI Workflow Sharing
+# WorkflowX — ComfyUI Workflow Sharing
 
 A full-stack website for sharing ComfyUI workflows with Civitai model integration.
 
@@ -51,6 +51,8 @@ wf/
 - **Workflow preview** — Live ComfyUI node-graph rendering embedded in workflow detail page (read-only LiteGraph canvas, no backend required)
 - **Remote backend connection** — Connect preview to any ComfyUI backend (Proxy via Go server or Direct with CORS), real-time execution status, Run/QueueFront buttons
 - **Hybrid preview popup** — Zoom to 90vw×90vh centered overlay with backdrop blur, no iframe reload
+- **Documentation** — VitePress docs at `/docs` (user-facing) and `/dev` (developer), bilingual with navbar cross-linking
+- **Admin panel** — Vue Vben Admin v5 standalone SPA, user/workflow/model management, AstrBot-powered AI bilingual summarization
 - **Security redirect** — Configurable 301 redirect for unmatched routes (`security.redirect_enabled`)
 
 ## Quick Start
@@ -89,6 +91,28 @@ cp .env.example .env
 npm run dev          # Development
 npm run build        # Production → .output/
 ```
+
+### Documentation
+
+```bash
+cd Client_Desktop
+npm run docs:dev          # User docs (hot-reload)
+npm run docs:dev:dev      # Developer docs (hot-reload)
+npm run build:docs        # Build both docs for production
+npm run build:all         # Docs + Nuxt production build
+```
+Docs served alongside the app at `/docs` (user-facing) and `/dev` (developer), built-in bilingual i18n.
+
+### Admin Panel
+
+```bash
+cd Admin
+pnpm install
+pnpm dev          # → http://localhost:5666
+pnpm build:antd   # Production build
+```
+
+Requires `config.yaml` → `astrbot.*` for AI summarization; first admin user via `UPDATE users SET role = 'admin' WHERE id = 1`.
 
 ### Production
 

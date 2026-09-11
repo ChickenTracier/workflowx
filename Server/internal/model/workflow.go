@@ -17,6 +17,11 @@ type Workflow struct {
 	Category     string         `gorm:"size:64" json:"category,omitempty"`
 	Tags         string         `gorm:"type:text" json:"tags,omitempty"`
 	IsPublic     bool           `gorm:"default:true" json:"is_public"`
+	IsHidden     bool           `gorm:"default:false" json:"is_hidden"`
+	HiddenAt     *time.Time     `json:"hidden_at,omitempty"`
+	HiddenBy     *uint          `json:"hidden_by,omitempty"`
+	HiddenByUser *User          `gorm:"foreignKey:HiddenBy" json:"hidden_by_user,omitempty"`
+	HiddenReason string         `gorm:"type:text" json:"hidden_reason,omitempty"`
 	ViewCount    int64          `gorm:"default:0" json:"view_count"`
 	LikeCount    int64          `gorm:"default:0" json:"like_count"`
 	StarCount    int64          `gorm:"default:0" json:"star_count"`
@@ -94,4 +99,37 @@ type CivitaiFavorite struct {
 
 func (CivitaiFavorite) TableName() string {
 	return "civitai_favorites"
+}
+
+type ModelBlock struct {
+	ID             uint      `gorm:"primaryKey" json:"id"`
+	CivitaiModelID int       `gorm:"uniqueIndex;not null" json:"civitai_model_id"`
+	ModelName      string    `gorm:"size:256" json:"model_name,omitempty"`
+	ModelType      string    `gorm:"size:64" json:"model_type,omitempty"`
+	BlockedBy      uint      `gorm:"index;not null" json:"blocked_by"`
+	BlockedByUser  *User     `gorm:"foreignKey:BlockedBy" json:"blocked_by_user,omitempty"`
+	Reason         string    `gorm:"type:text" json:"reason,omitempty"`
+	CreatedAt      time.Time `json:"created_at"`
+}
+
+func (ModelBlock) TableName() string {
+	return "model_blocks"
+}
+
+type ModelSummary struct {
+	ID               uint      `gorm:"primaryKey" json:"id"`
+	CivitaiModelID   int       `gorm:"uniqueIndex;not null" json:"civitai_model_id"`
+	SummaryText      string    `gorm:"type:text;not null" json:"summary_text"`
+	SummaryTextEn    string    `gorm:"type:text" json:"summary_text_en,omitempty"`
+	PersonaID        string    `gorm:"size:64" json:"persona_id,omitempty"`
+	IsHidden         bool       `gorm:"default:false" json:"is_hidden"`
+	HiddenAt         *time.Time `json:"hidden_at,omitempty"`
+	Status           string     `gorm:"size:32;default:pending" json:"status"`
+	SummarizedBy     uint       `gorm:"index;not null" json:"summarized_by"`
+	SummarizedByUser *User     `gorm:"foreignKey:SummarizedBy" json:"summarized_by_user,omitempty"`
+	SummarizedAt     time.Time `json:"summarized_at"`
+}
+
+func (ModelSummary) TableName() string {
+	return "model_summaries"
 }

@@ -27,7 +27,7 @@ func NewCivitaiService(cfg config.CivitaiConfig, cacheService *CacheService) *Ci
 	client := resty.New().
 		SetBaseURL(cfg.BaseURL).
 		SetTimeout(cfg.Timeout).
-		SetHeader("User-Agent", "WF-Server/1.0")
+		SetHeader("User-Agent", "WorkflowX/1.0")
 
 	if cfg.EnableProxy && cfg.ProxyURL != "" {
 		client.SetProxy(cfg.ProxyURL)

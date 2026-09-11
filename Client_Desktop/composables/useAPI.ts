@@ -108,6 +108,9 @@ export function useAPI() {
 	function getModel(id: number) {
 		return get(`/models/${id}`)
 	}
+	function getModelSummary(id: number) {
+		return get(`/models/${id}/summary`)
+	}
 	function getModelVersion(id: number) {
 		return get(`/models/versions/${id}`)
 	}
@@ -181,7 +184,7 @@ export function useAPI() {
 	return {
 		register, login, me, verifyEmail, resendCode, updateSettings, updateProfile, getAltchaEnabled,
 		getUser, getUserWorkflows, getUserFavorites,
-		searchModels, getModel, getModelVersion, downloadByURL,
+		searchModels, getModel, getModelSummary, getModelVersion, downloadByURL,
 		listWorkflows, getWorkflow, createWorkflow, updateWorkflow, deleteWorkflow,
 		likeWorkflow, unlikeWorkflow, starWorkflow, unstarWorkflow,
 		getComments, createComment, deleteComment,

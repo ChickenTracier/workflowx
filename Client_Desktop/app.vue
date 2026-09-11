@@ -9,9 +9,11 @@
 </template>
 
 <script setup lang="ts">
+import { useLocale } from '~/composables/useLocale'
+
 const { initLocale } = useLocale()
-initLocale()
+onMounted(initLocale)
 useHead({
-  title: 'WF - ComfyUI Workflow Sharing',
+  title: 'WorkflowX - ComfyUI Workflow Sharing',
 })
 </script>

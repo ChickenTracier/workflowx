@@ -1,4 +1,4 @@
-# WF Server API 文档
+# WorkflowX Server API 文档
 
 **Base URL**: `http://localhost:8080/api/v1`
 

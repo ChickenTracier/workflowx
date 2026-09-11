@@ -19,7 +19,7 @@ func NewEmailService(cfg config.SMTPConfig) *EmailService {
 }
 
 func (s *EmailService) SendVerificationCode(to, code string) error {
-	subject := "WF - Email Verification Code"
+	subject := "WorkflowX - Email Verification Code"
 	body := fmt.Sprintf(`
 <html>
 <body style="font-family: Arial, sans-serif;">
@@ -41,7 +41,7 @@ func (s *EmailService) send(to, subject, body string) error {
 	addr := fmt.Sprintf("%s:%d", s.cfg.Host, s.cfg.Port)
 	fromName := s.cfg.FromName
 	if fromName == "" {
-		fromName = "WF Server"
+		fromName = "WorkflowX"
 	}
 
 	msg := s.buildMessage(s.cfg.From, to, subject, body, fromName)

@@ -14,6 +14,7 @@ import (
 	"wf-server/pkg/errcode"
 
 	"github.com/gin-gonic/gin"
+	"golang.org/x/crypto/bcrypt"
 	"gorm.io/gorm"
 )
 
@@ -205,6 +206,41 @@ func (h *AuthHandler) AltchaChallenge(c *gin.Context) {
 		return
 	}
 	c.Data(http.StatusOK, "application/json", []byte(challenge))
+}
+
+func (h *AuthHandler) ChangePassword(c *gin.Context) {
+	userID := middleware.GetUserID(c)
+
+	var req dto.ChangePasswordRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		app.Error(c, http.StatusBadRequest, errcode.ErrorParamInvalid)
+		return
+	}
+
+	user, err := h.userRepo.FindByID(userID)
+	if err != nil {
+		app.Error(c, http.StatusNotFound, errcode.ErrorNotFound)
+		return
+	}
+
+	if err := bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(req.OldPassword)); err != nil {
+		app.Error(c, http.StatusBadRequest, errcode.ErrorParamInvalid, "old password is incorrect")
+		return
+	}
+
+	hashed, err := bcrypt.GenerateFromPassword([]byte(req.NewPassword), bcrypt.DefaultCost)
+	if err != nil {
+		app.Error(c, http.StatusInternalServerError, errcode.ErrorInternal)
+		return
+	}
+
+	user.PasswordHash = string(hashed)
+	if err := h.userRepo.Update(user); err != nil {
+		app.Error(c, http.StatusInternalServerError, errcode.ErrorInternal)
+		return
+	}
+
+	app.Success(c, nil)
 }
 
 func (h *AuthHandler) TurnstileConfig(c *gin.Context) {}

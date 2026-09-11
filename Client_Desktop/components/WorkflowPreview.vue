@@ -43,11 +43,11 @@
         <button
           @click="zoomed = !zoomed"
           class="w-7 h-7 flex items-center justify-center rounded-full bg-black/50 text-white/70 hover:bg-white/20 hover:text-white text-sm transition-colors"
-          :title="zoomed ? 'Minimize' : 'Enlarge'"
+          :title="zoomed ? t('workflows.minimize') : t('workflows.enlarge')"
         >⛶</button>
       </div>
 
-      <div v-if="connError" class="absolute top-12 right-2 z-10 px-3 py-1.5 text-xs rounded bg-red-600/90 text-white max-w-xs">{{ connError }}</div>
+      <div v-if="connError" class="absolute top-12 right-2 z-10 px-3 py-1.5 text-xs rounded bg-red-600/90 text-white max-w-xs">{{ t('workflows.connectFailed') }}</div>
 
       <iframe v-if="previewUrl" :key="previewKey" :src="previewUrl" class="w-full h-full border-none"></iframe>
     </div>
@@ -74,6 +74,8 @@
 </template>
 
 <script setup lang="ts">
+import { useLocale } from '~/composables/useLocale'
+
 const { t } = useLocale()
 
 const props = defineProps<{ workflowJson: string }>()
@@ -84,10 +86,11 @@ const backendUrl = ref('')
 const connectionMode = ref<'proxy' | 'direct'>('direct')
 const connected = ref(false)
 const connecting = ref(false)
-const connError = ref('')
+const connError = ref(false)
 const previewKey = ref(0)
 const showDirectPopup = ref(false)
-const popupMessage = ref('')
+const popupKind = ref<'proxyWarning' | 'directWarning' | ''>('')
+const popupMessage = computed(() => popupKind.value ? t(`workflows.${popupKind.value}`) : '')
 
 const config = useRuntimeConfig()
 
@@ -124,7 +127,7 @@ function connect() {
   if (!url) return
 
   if (connectionMode.value === 'proxy') {
-    popupMessage.value = t('workflows.proxyWarning')
+    popupKind.value = 'proxyWarning'
     showDirectPopup.value = true
     return
   }
@@ -137,7 +140,7 @@ function connect() {
     try {
       const u = new URL(url)
       if (u.hostname !== 'localhost' && u.hostname !== '127.0.0.1' && u.hostname !== '[::1]') {
-        popupMessage.value = t('workflows.directWarning')
+        popupKind.value = 'directWarning'
         showDirectPopup.value = true
         return
       }
@@ -153,13 +156,13 @@ function confirmConnect() {
 
 function doConnect() {
   connecting.value = true
-  connError.value = ''
+  connError.value = false
   try {
     localStorage.setItem('preview_backend_url', backendUrl.value.trim())
     connected.value = true
     previewKey.value++
   } catch {
-    connError.value = 'Failed to connect'
+    connError.value = true
   } finally {
     connecting.value = false
   }
@@ -167,7 +170,7 @@ function doConnect() {
 
 function disconnect() {
   connected.value = false
-  connError.value = ''
+  connError.value = false
   previewKey.value++
 }
 </script>

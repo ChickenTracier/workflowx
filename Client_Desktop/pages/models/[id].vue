@@ -14,7 +14,6 @@
       </NuxtLink>
 
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        <!-- Left: Images + Description -->
         <div class="lg:col-span-2 space-y-6">
           <div class="aspect-video bg-gray-900 rounded-xl overflow-hidden border border-gray-800">
             <img
@@ -39,15 +38,15 @@
             </button>
           </div>
 
-          <!-- Description -->
-          <div
-            ref="descEl"
-            class="p-4 rounded-xl bg-gray-900 border border-gray-800 description-content"
-            v-html="model.description || `<p class='text-gray-500'>${t('models.noDesc')}</p>`"
-          ></div>
+          <ClientOnly>
+            <ModelAISummary
+              v-if="model"
+              :model-id="model.id"
+              :original-description="model.description"
+            />
+          </ClientOnly>
         </div>
 
-        <!-- Right: Info -->
         <div class="space-y-6">
           <div>
             <div class="flex items-center gap-2 mb-2">
@@ -110,6 +109,8 @@
 </template>
 
 <script setup lang="ts">
+import { useLocale } from '~/composables/useLocale'
+
 const route = useRoute()
 const api = useAPI()
 const token = useCookie('token')
@@ -119,7 +120,6 @@ const toast = useToast()
 
 const model = ref<any>(null)
 const currentImage = ref<any>(null)
-const descEl = ref<HTMLElement | null>(null)
 const loading = ref(true)
 const error = ref('')
 const downloading = ref(0)
@@ -160,18 +160,6 @@ function formatSize(kb: number) {
   return kb.toFixed(0) + ' KB'
 }
 
-function processColorCodes() {
-  const el = descEl.value
-  if (!el) return
-
-  const hexRegex = /#[0-9a-fA-F]{6}(?![0-9a-fA-F])/g
-  el.innerHTML = el.innerHTML.replace(hexRegex, (match) => {
-    return `<span class="inline-flex items-center gap-1">` +
-      `<span class="inline-block w-4 h-4 rounded border border-gray-600 align-middle" style="background:${match}"></span>` +
-      `<code class="text-blue-300 text-xs">${match}</code></span>`
-  })
-}
-
 async function toggleModelStar() {
   if (!model.value) return
   starLoading.value = true
@@ -197,7 +185,12 @@ async function fetchModelStar() {
   } catch { /* ignore */ }
 }
 
-onMounted(async () => {
+async function loadModel() {
+  loading.value = true
+  error.value = ''
+  model.value = null
+  currentImage.value = null
+  isStarred.value = false
   try {
     const id = Number(route.params.id)
     const res = await api.getModel(id)
@@ -217,96 +210,14 @@ onMounted(async () => {
   }
   if (model.value) {
     currentImage.value = images.value[0] || null
-    if (model.value.description) {
-      nextTick(() => processColorCodes())
-    }
     await fetchModelStar()
   }
-})
+}
+
+watch(() => route.params.id, loadModel, { immediate: true })
 </script>
 
 <style scoped>
-.description-content :deep(a) {
-  color: #818cf8;
-  text-decoration: underline;
-}
-.description-content :deep(a:hover) {
-  color: #a5b4fc;
-}
-.description-content :deep(pre) {
-  background: #1e1e2e;
-  border: 1px solid #374151;
-  border-radius: 0.5rem;
-  padding: 1rem;
-  overflow-x: auto;
-  white-space: pre-wrap;
-  word-wrap: break-word;
-  font-size: 0.8125rem;
-  line-height: 1.6;
-  margin: 0.75rem 0;
-}
-.description-content :deep(code) {
-  background: #1e1e2e;
-  border: 1px solid #374151;
-  border-radius: 0.25rem;
-  padding: 0.125rem 0.375rem;
-  font-size: 0.8125rem;
-  color: #f472b6;
-}
-.description-content :deep(pre code) {
-  background: none;
-  border: none;
-  padding: 0;
-  color: #d4d4d8;
-}
-.description-content :deep(h1) {
-  font-size: 1.5rem;
-  font-weight: 700;
-  color: #f3f4f6;
-  margin: 1.25rem 0 0.5rem;
-}
-.description-content :deep(h2) {
-  font-size: 1.25rem;
-  font-weight: 600;
-  color: #e5e7eb;
-  margin: 1rem 0 0.5rem;
-}
-.description-content :deep(h3) {
-  font-size: 1.1rem;
-  font-weight: 600;
-  color: #d1d5db;
-  margin: 0.75rem 0 0.5rem;
-}
-.description-content :deep(strong) {
-  font-weight: 700;
-  color: #e5e7eb;
-}
-.description-content :deep(em) {
-  font-style: italic;
-  color: #d1d5db;
-}
-.description-content :deep(ul),
-.description-content :deep(ol) {
-  padding-left: 1.5rem;
-  margin: 0.5rem 0;
-}
-.description-content :deep(li) {
-  margin: 0.25rem 0;
-}
-.description-content {
-  word-wrap: break-word;
-  overflow-wrap: break-word;
-}
-.description-content :deep(img) {
-  max-width: 100%;
-  height: auto;
-}
-.description-content :deep(p),
-.description-content :deep(div) {
-  word-wrap: break-word;
-  overflow-wrap: break-word;
-}
-
 .download-btn { min-width: 70px; }
 .download-btn .label-dl { display: inline; }
 .download-btn .label-login { display: none; }

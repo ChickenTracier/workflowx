@@ -50,6 +50,8 @@
 </template>
 
 <script setup lang="ts">
+import { useLocale } from '~/composables/useLocale'
+
 const { t } = useLocale()
 const route = useRoute()
 const api = useAPI()

@@ -16,7 +16,7 @@ import (
 	"gorm.io/gorm"
 )
 
-// @title           WF Server - ComfyUI Workflow Sharing
+// @title WorkflowX - ComfyUI Workflow Sharing
 // @version         1.0
 // @description     A ComfyUI workflow sharing platform with Civitai integration.
 // @BasePath        /api/v1

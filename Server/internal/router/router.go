@@ -4,9 +4,9 @@ import (
 	"log"
 	"net/http"
 	"os"
-	"strings"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"wf-server/internal/config"
@@ -43,6 +43,8 @@ func Setup(cfg *config.Config, db *gorm.DB, cacheDB *gorm.DB, configPath string)
 	modelRefRepo := repository.NewModelRefRepo(db)
 	verifyRepo := repository.NewVerifyRepo(db)
 	civitaiFavoriteRepo := repository.NewCivitaiFavoriteRepo(db)
+	modelBlockRepo := repository.NewModelBlockRepo(db)
+	modelSummaryRepo := repository.NewModelSummaryRepo(db)
 
 	emailService := service.NewEmailService(cfg.SMTP)
 	verifyService := service.NewVerifyService(verifyRepo, userRepo, emailService)
@@ -58,7 +60,7 @@ func Setup(cfg *config.Config, db *gorm.DB, cacheDB *gorm.DB, configPath string)
 	civitaiService := service.NewCivitaiService(cfg.Civitai, cacheSvc)
 
 	authHandler := handler.NewAuthHandler(authService, userRepo, altchaService)
-	civitaiHandler := handler.NewCivitaiHandler(civitaiService, authService, civitaiFavoriteRepo)
+	civitaiHandler := handler.NewCivitaiHandler(civitaiService, authService, civitaiFavoriteRepo, modelBlockRepo)
 	uploadHandler := handler.NewUploadHandler(cfg.Upload)
 	verifyHandler := handler.NewVerifyHandler(verifyService)
 
@@ -70,6 +72,13 @@ func Setup(cfg *config.Config, db *gorm.DB, cacheDB *gorm.DB, configPath string)
 	imageHandler := handler.NewImageHandler(cfg.Civitai.ImageCacheDir, cfg.Civitai.ProxyURL, cfg.Civitai.EnableImageCache, cfg.Civitai.EnableProxy)
 
 	userHandler := handler.NewUserHandler(userRepo, workflowRepo, starRepo, civitaiFavoriteRepo, authService, cacheSvc, cfg.Upload.AvatarDir)
+
+	var astrbotSvc *service.AstrbotService
+	if cfg.Astrbot.BaseURL != "" {
+		astrbotSvc = service.NewAstrbotService(cfg.Astrbot)
+	}
+	adminHandler := handler.NewAdminHandler(userRepo, workflowRepo, modelBlockRepo, modelSummaryRepo, civitaiService, astrbotSvc)
+	publicSummaryHandler := handler.NewPublicSummaryHandler(modelSummaryRepo)
 
 	if configPath != "" {
 		watcher := config.NewWatcher(configPath, cfg)
@@ -120,6 +129,7 @@ func Setup(cfg *config.Config, db *gorm.DB, cacheDB *gorm.DB, configPath string)
 			auth.GET("/me", middleware.Auth(authService), authHandler.Me)
 			auth.PATCH("/settings", middleware.Auth(authService), authHandler.UpdateSettings)
 			auth.POST("/profile", middleware.Auth(authService), userHandler.UpdateProfile)
+			auth.PATCH("/password", middleware.Auth(authService), authHandler.ChangePassword)
 			auth.POST("/verify-email", verifyHandler.VerifyEmail)
 			auth.POST("/verify-code", verifyHandler.VerifyByCode)
 			auth.POST("/resend-code", verifyHandler.ResendCode)
@@ -131,6 +141,7 @@ func Setup(cfg *config.Config, db *gorm.DB, cacheDB *gorm.DB, configPath string)
 			models.GET("/download/:id", civitaiHandler.DownloadModel)
 			models.GET("/download-url", civitaiHandler.DownloadByURL)
 			models.GET("/versions/:id", civitaiHandler.GetModelVersion)
+			models.GET("/:id/summary", publicSummaryHandler.GetModelSummary)
 			models.GET("/:id", civitaiHandler.GetModel)
 		}
 
@@ -168,6 +179,33 @@ func Setup(cfg *config.Config, db *gorm.DB, cacheDB *gorm.DB, configPath string)
 			authed.POST("/workflows/:id/comments", commentHandler.Create)
 			authed.DELETE("/workflows/:id/comments/:cid", commentHandler.Delete)
 		}
+
+		admin := api.Group("/admin")
+		admin.Use(middleware.Auth(authService), middleware.AdminOnly(userRepo))
+		{
+			admin.GET("/users", adminHandler.ListUsers)
+			admin.GET("/users/:id", adminHandler.GetUser)
+			admin.DELETE("/users/:id", adminHandler.DeleteUser)
+			admin.PATCH("/users/:id/ban", adminHandler.BanUser)
+			admin.PATCH("/users/:id/username", adminHandler.UpdateUsername)
+			admin.PATCH("/users/:id/password", adminHandler.ResetPassword)
+
+			admin.GET("/workflows", adminHandler.ListWorkflows)
+			admin.DELETE("/workflows/:id", adminHandler.DeleteWorkflow)
+			admin.PATCH("/workflows/:id/hide", adminHandler.HideWorkflow)
+
+			admin.GET("/models/blocked", adminHandler.ListBlockedModels)
+			admin.POST("/models/:id/block", adminHandler.BlockModel)
+			admin.DELETE("/models/:id/block", adminHandler.UnblockModel)
+			admin.GET("/models/:id/summary", adminHandler.GetModelSummary)
+			admin.POST("/models/:id/summarize", adminHandler.SummarizeModel)
+			admin.GET("/models/summaries", adminHandler.ListModelSummaries)
+			admin.PATCH("/models/summaries/:id/hide", adminHandler.HideModelSummary)
+			admin.DELETE("/models/summaries/:id", adminHandler.DeleteModelSummary)
+
+			admin.GET("/astrbot/configs", adminHandler.ListAstrbotConfigs)
+			admin.GET("/astrbot/personas", adminHandler.ListAstrbotPersonas)
+		}
 	}
 
 	exe, _ := os.Executable()
@@ -178,6 +216,8 @@ func Setup(cfg *config.Config, db *gorm.DB, cacheDB *gorm.DB, configPath string)
 	log.Printf("[preview] serving static from: %s", absPreviewDir)
 
 	previewFileServer := http.FileServer(http.Dir(filepath.Join(absPreviewDir, "static")))
+	minimalFileServer := http.FileServer(http.Dir(filepath.Join(absPreviewDir, "minimal")))
+
 	r.GET("/preview", func(c *gin.Context) {
 		c.Redirect(http.StatusMovedPermanently, "/preview/")
 	})
@@ -187,6 +227,26 @@ func Setup(cfg *config.Config, db *gorm.DB, cacheDB *gorm.DB, configPath string)
 			return
 		}
 		file := c.Param("filepath")
+
+		if strings.HasPrefix(file, "/minimal") {
+			if file == "/minimal" {
+				c.Redirect(http.StatusMovedPermanently, "/preview/minimal/")
+				return
+			}
+			minimalFile := strings.TrimPrefix(file, "/minimal")
+			if minimalFile == "" || minimalFile == "/" {
+				minimalFile = "/"
+			}
+			switch {
+			case minimalFile == "/user.css" || minimalFile == "/user.css/":
+				c.String(200, "/* empty */")
+			default:
+				c.Request.URL.Path = minimalFile
+				minimalFileServer.ServeHTTP(c.Writer, c.Request)
+			}
+			return
+		}
+
 		switch {
 		case file == "/api/object_info":
 			handler.GetObjectInfo(c)

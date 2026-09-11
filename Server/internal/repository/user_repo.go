@@ -48,3 +48,42 @@ func (r *UserRepo) FindByEmail(email string) (*model.User, error) {
 func (r *UserRepo) Update(user *model.User) error {
 	return r.db.Save(user).Error
 }
+
+type UserListParams struct {
+	Page     int
+	PageSize int
+	Search   string
+	Banned   *bool
+}
+
+func (r *UserRepo) List(params UserListParams) ([]model.User, int64, error) {
+	query := r.db.Model(&model.User{})
+
+	if params.Search != "" {
+		search := "%" + params.Search + "%"
+		query = query.Where("username LIKE ? OR email LIKE ?", search, search)
+	}
+	if params.Banned != nil {
+		query = query.Where("is_banned = ?", *params.Banned)
+	}
+
+	var total int64
+	if err := query.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+
+	offset := (params.Page - 1) * params.PageSize
+	var users []model.User
+	err := query.Order("id DESC").Offset(offset).Limit(params.PageSize).Find(&users).Error
+	return users, total, err
+}
+
+func (r *UserRepo) Delete(id uint) error {
+	return r.db.Unscoped().Delete(&model.User{}, id).Error
+}
+
+func (r *UserRepo) CountAll() (int64, error) {
+	var count int64
+	err := r.db.Model(&model.User{}).Count(&count).Error
+	return count, err
+}

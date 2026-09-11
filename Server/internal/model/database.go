@@ -42,5 +42,7 @@ func AutoMigrate(db *gorm.DB) error {
 		&Star{},
 		&CivitaiFavorite{},
 		&VerificationCode{},
+		&ModelBlock{},
+		&ModelSummary{},
 	)
 }

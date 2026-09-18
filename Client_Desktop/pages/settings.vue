@@ -51,39 +51,24 @@
         </div>
       </UCard>
 
-      <div class="grid gap-5 md:grid-cols-2">
-        <UCard :ui="{ body: 'p-5 sm:p-6' }">
-          <div class="mb-5 flex items-center gap-3">
-            <span class="grid size-9 place-items-center rounded-xl bg-primary/10 text-primary">
-              <UIcon name="i-lucide-shield-check" class="size-4" />
-            </span>
-            <h2 class="font-semibold text-highlighted">{{ t('settings.privacy') }}</h2>
-          </div>
-          <USwitch
-            :model-value="user.private_favorites"
-            :label="t('settings.privateFavorites')"
-            :description="t('settings.privateFavoritesDesc')"
-            :loading="saving"
-            :disabled="saving"
-            class="w-full justify-between"
-            :ui="{ root: 'flex-row-reverse items-center gap-4', wrapper: 'flex-1' }"
-            @update:model-value="toggleFavorites"
-          />
-        </UCard>
-
-        <UCard :ui="{ body: 'p-5 sm:p-6' }">
-          <div class="mb-5 flex items-center gap-3">
-            <span class="grid size-9 place-items-center rounded-xl bg-primary/10 text-primary">
-              <UIcon name="i-lucide-languages" class="size-4" />
-            </span>
-            <h2 class="font-semibold text-highlighted">{{ t('settings.language') }}</h2>
-          </div>
-          <div class="grid grid-cols-2 gap-2 rounded-xl bg-elevated p-1">
-            <UButton :label="t('settings.languageEn')" :variant="locale === 'en' ? 'solid' : 'ghost'" :color="locale === 'en' ? 'primary' : 'neutral'" block @click="setLang('en')" />
-            <UButton :label="t('settings.languageZh')" :variant="locale === 'zh' ? 'solid' : 'ghost'" :color="locale === 'zh' ? 'primary' : 'neutral'" block @click="setLang('zh')" />
-          </div>
-        </UCard>
-      </div>
+      <UCard :ui="{ body: 'p-5 sm:p-6' }">
+        <div class="mb-5 flex items-center gap-3">
+          <span class="grid size-9 place-items-center rounded-xl bg-primary/10 text-primary">
+            <UIcon name="i-lucide-shield-check" class="size-4" />
+          </span>
+          <h2 class="font-semibold text-highlighted">{{ t('settings.privacy') }}</h2>
+        </div>
+        <USwitch
+          :model-value="user.private_favorites"
+          :label="t('settings.privateFavorites')"
+          :description="t('settings.privateFavoritesDesc')"
+          :loading="saving"
+          :disabled="saving"
+          class="w-full justify-between"
+          :ui="{ root: 'flex-row-reverse items-center gap-4', wrapper: 'flex-1' }"
+          @update:model-value="toggleFavorites"
+        />
+      </UCard>
     </div>
 
     <UEmpty
@@ -106,7 +91,7 @@ import { useLocale } from '~/composables/useLocale'
 const api = useAPI()
 const token = useCookie('token')
 const config = useRuntimeConfig()
-const { locale, setLocale, t } = useLocale()
+const { t } = useLocale()
 const toast = useAppToast()
 
 const user = ref<any>(null)
@@ -174,20 +159,6 @@ async function toggleFavorites() {
     }
   } catch { /* ignore */ }
   finally { saving.value = false }
-}
-
-async function setLang(lang: string) {
-  const previous = locale.value
-  setLocale(lang)
-  if (!token.value) return
-  try {
-    const res = await api.updateSettings({ preferred_language: lang })
-    if (res.code !== 0) throw new Error(res.message)
-    user.value = res.data
-  } catch (e: any) {
-    setLocale(previous)
-    toast.error(e.message || t('settings.languageSaveFailed'))
-  }
 }
 
 useHead(() => ({ title: t('settings.title') + ' - WF' }))

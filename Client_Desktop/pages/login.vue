@@ -42,7 +42,6 @@
 
         <div class="relative flex items-center gap-2 text-sm text-muted">
           <UIcon name="i-lucide-shield-check" class="size-4 text-primary" />
-          <span>{{ t('auth.altchaValidation') }}</span>
         </div>
       </section>
 

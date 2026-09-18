@@ -22,8 +22,25 @@
           <UIcon :name="isWorkflow ? 'i-lucide-workflow' : 'i-lucide-image'" class="size-10" />
         </div>
         <div class="absolute inset-x-0 top-0 flex items-start justify-between gap-2 bg-gradient-to-b from-black/55 to-transparent p-3 pb-8">
-          <UBadge color="neutral" variant="solid" size="sm" class="max-w-[75%] bg-gray-950/75 text-white ring-white/10 backdrop-blur-sm">
-            <span class="truncate">{{ item.type || item.category || t('models.unknown') }}</span>
+          <UTooltip
+            v-if="typeInfo"
+            arrow
+            :delay-duration="250"
+            :content="{ side: 'bottom', sideOffset: 6 }"
+            :ui="{ content: 'h-auto max-w-xs px-3 py-2' }"
+          >
+            <UBadge tabindex="0" color="neutral" variant="solid" size="sm" class="max-w-[75%] bg-gray-950/75 text-white ring-white/10 backdrop-blur-sm">
+              <span class="truncate">{{ typeInfo.label }}</span>
+            </UBadge>
+            <template #content>
+              <div>
+                <p class="font-medium">{{ typeInfo.english }}</p>
+                <p class="mt-1 whitespace-normal text-muted">{{ typeInfo.summary }}</p>
+              </div>
+            </template>
+          </UTooltip>
+          <UBadge v-else color="neutral" variant="solid" size="sm" class="max-w-[75%] bg-gray-950/75 text-white ring-white/10 backdrop-blur-sm">
+            <span class="truncate">{{ item.category || t('models.unknown') }}</span>
           </UBadge>
           <span class="grid size-8 shrink-0 place-items-center rounded-full bg-black/45 text-white opacity-0 backdrop-blur-sm transition group-hover:opacity-100">
             <UIcon name="i-lucide-arrow-up-right" class="size-4" />
@@ -50,7 +67,7 @@
 <script setup lang="ts">
 import { useLocale } from '~/composables/useLocale'
 
-const { t } = useLocale()
+const { t, modelTypeInfo } = useLocale()
 
 const props = defineProps<{
   item: any
@@ -81,6 +98,7 @@ const imageFailed = ref(false)
 watch(imageUrl, () => { imageFailed.value = false })
 
 const isWorkflow = computed(() => props.item.workflow_json !== undefined || props.item.view_count !== undefined)
+const typeInfo = computed(() => !isWorkflow.value && props.item.type ? modelTypeInfo(props.item.type) : null)
 const downloads = computed(() => props.item.stats?.downloadCount || 0)
 const statValue = computed(() => isWorkflow.value ? (props.item.view_count || 0) : (downloads.value || null))
 const statIcon = computed(() => isWorkflow.value ? 'i-lucide-eye' : 'i-lucide-download')

@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.7.6 — Client Experience & Backend Fixes
+
+- **Reliable AstrBot errors**: the Go service now reports HTTP 200 JSON error responses instead of silently treating them as empty SSE output
+- **Safe summary regeneration**: regenerating an existing model summary preserves its database ID and resets its status to pending so background results are saved correctly
+- **Direct browse search**: the shared header search now filters the active model or workflow browser with debounced URL-backed queries instead of opening a command palette
+- **Numbered pagination**: model and workflow browsers use Nuxt UI pagination with 20 items per page, including cursor-backed model search pages
+- **Graceful image failures**: failed card images are replaced with a localized image-error state instead of the browser's broken-image rendering
+- **Localized model types**: model cards translate Civitai model types and provide keyboard-accessible tooltips with the English name and a concise explanation
+- **Unified appearance menu**: theme mode, persistent primary color presets, and language selection now live in one Appearance popover; the duplicate language control was removed from account settings
+
 ## v0.7.5 — Nuxt UI SaaS Redesign
 
 - **Official Nuxt UI foundation**: migrated Client Desktop to Nuxt UI 4.11, Tailwind CSS 4, and the minimum compatible Nuxt 4.1 release

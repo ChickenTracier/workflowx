@@ -27,7 +27,7 @@ jobs:
 
       - uses: actions/setup-go@v5
         with:
-          go-version: "1.21"
+          go-version-file: Server/go.mod
 
       - name: Build Server
         run: |
@@ -38,7 +38,7 @@ jobs:
       - name: Copy config
         run: mkdir -p Server/bin && cp Server/config.yaml.example Server/bin/
 
-      - uses: actions/upload-artifact@v3
+      - uses: actions/upload-artifact@v4
         with:
           name: server-${{ matrix.goos }}-${{ matrix.goarch }}
           path: |
@@ -57,7 +57,7 @@ jobs:
           node-version: "24"
 
       - name: Install
-        run: cd Client_Desktop && npm install
+        run: cd Client_Desktop && npm ci
 
       - name: Build
         run: cd Client_Desktop && npm run build
@@ -65,7 +65,7 @@ jobs:
       - name: Package
         run: cd Client_Desktop && tar -czf client-output.tar.gz -C .output .
 
-      - uses: actions/upload-artifact@v3
+      - uses: actions/upload-artifact@v4
         with:
           name: client
           path: Client_Desktop/client-output.tar.gz

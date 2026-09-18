@@ -63,7 +63,7 @@ func (s *AltchaService) VerifySolution(payloadJSON string) (bool, error) {
 		return false, fmt.Errorf("altcha parse payload: %w", err)
 	}
 
-	log.Printf("[altcha] verify — algorithm: %s, counter: %d, time: %dms",
+	log.Printf("[altcha] verify — algorithm: %s, counter: %d, time: %.0fms",
 		payload.Challenge.Parameters.Algorithm,
 		payload.Solution.Counter,
 		payload.Solution.Time,

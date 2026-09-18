@@ -3,6 +3,25 @@ import en from '~/locales/en'
 
 export const packs: Record<string, any> = { zh, en }
 
+const modelTypeKeys: Record<string, string> = {
+  checkpoint: 'Checkpoint',
+  textualinversion: 'TextualInversion',
+  hypernetwork: 'Hypernetwork',
+  aestheticgradient: 'AestheticGradient',
+  lora: 'LORA',
+  locon: 'LoCon',
+  dora: 'DoRA',
+  controlnet: 'Controlnet',
+  upscaler: 'Upscaler',
+  motionmodule: 'MotionModule',
+  vae: 'VAE',
+  poses: 'Poses',
+  wildcards: 'Wildcards',
+  workflows: 'Workflows',
+  detection: 'Detection',
+  other: 'Other',
+}
+
 export function useLocale() {
   const localeCookie = useCookie<string | null>('locale', { maxAge: 31536000, sameSite: 'lax' })
   const locale = useState<string>('locale', () => {
@@ -37,7 +56,23 @@ export function useLocale() {
     return val ?? key
   }
 
-  return { locale, t, setLocale, initLocale }
+  function modelTypeInfo(type: string | undefined | null) {
+    const raw = type?.trim()
+    const key = raw && modelTypeKeys[raw.toLowerCase()]
+    if (!raw || !key) {
+      const label = raw || t('models.unknown')
+      return { label, english: label, summary: '' }
+    }
+    const localized = packs[locale.value]?.modelTypes?.[key]
+    const english = packs.en.modelTypes[key]
+    return {
+      label: localized?.label || raw,
+      english: english?.label || raw,
+      summary: localized?.summary || '',
+    }
+  }
+
+  return { locale, t, setLocale, initLocale, modelTypeInfo }
 }
 
 export function translateServerError(msg: string, lang: string): string | null {

@@ -5,8 +5,12 @@ import { useLocale } from '~/composables/useLocale'
 
 const { locale, t, setLocale } = useLocale()
 const colorMode = useColorMode()
+const appConfig = useAppConfig()
+const api = useAPI()
+const toast = useAppToast()
 const token = useCookie('token')
 const user = ref<any>(null)
+const languageSaving = ref(false)
 const config = useRuntimeConfig()
 
 const themes = computed(() => [
@@ -15,9 +19,30 @@ const themes = computed(() => [
   { label: t('appearance.system'), value: 'system', icon: 'i-lucide-monitor' },
 ])
 
+const primaryColors = [
+  { label: 'Red', value: 'red', class: 'bg-red-500' },
+  { label: 'Orange', value: 'orange', class: 'bg-orange-500' },
+  { label: 'Amber', value: 'amber', class: 'bg-amber-500' },
+  { label: 'Green', value: 'green', class: 'bg-green-500' },
+  { label: 'Emerald', value: 'emerald', class: 'bg-emerald-500' },
+  { label: 'Teal', value: 'teal', class: 'bg-teal-500' },
+  { label: 'Cyan', value: 'cyan', class: 'bg-cyan-500' },
+  { label: 'Sky', value: 'sky', class: 'bg-sky-500' },
+  { label: 'Blue', value: 'blue', class: 'bg-blue-500' },
+  { label: 'Indigo', value: 'indigo', class: 'bg-indigo-500' },
+  { label: 'Violet', value: 'violet', class: 'bg-violet-500' },
+  { label: 'Purple', value: 'purple', class: 'bg-purple-500' },
+  { label: 'Fuchsia', value: 'fuchsia', class: 'bg-fuchsia-500' },
+  { label: 'Pink', value: 'pink', class: 'bg-pink-500' },
+  { label: 'Rose', value: 'rose', class: 'bg-rose-500' },
+]
+const primaryColorCookie = useCookie<string>('primary-color', { default: () => 'violet', maxAge: 31536000, sameSite: 'lax' })
+const primaryColor = computed(() => primaryColors.some(color => color.value === primaryColorCookie.value) ? primaryColorCookie.value : 'violet')
+appConfig.ui.colors.primary = primaryColor.value
+
 const languages = computed(() => [
-  { label: t('settings.languageEn'), value: 'en' },
-  { label: t('settings.languageZh'), value: 'zh' },
+  { label: t('appearance.languageEn'), value: 'en' },
+  { label: t('appearance.languageZh'), value: 'zh' },
 ])
 
 const avatarSrc = computed(() => {
@@ -50,7 +75,7 @@ async function fetchUser() {
     return
   }
   try {
-    const res = await useAPI().me()
+    const res = await api.me()
     if (res.code === 0) {
       user.value = res.data
       if (res.data.preferred_language) setLocale(res.data.preferred_language)
@@ -62,6 +87,30 @@ async function fetchUser() {
     token.value = null
     user.value = null
   }
+}
+
+async function setLanguage(lang: string) {
+  if (lang === locale.value || languageSaving.value) return
+  const previous = locale.value
+  setLocale(lang)
+  if (!token.value) return
+  languageSaving.value = true
+  try {
+    const res = await api.updateSettings({ preferred_language: lang })
+    if (res.code !== 0) throw new Error(res.message)
+    user.value = res.data
+  } catch (e: any) {
+    setLocale(previous)
+    toast.error(e.message || t('appearance.languageSaveFailed'))
+  } finally {
+    languageSaving.value = false
+  }
+}
+
+function setPrimaryColor(color: string) {
+  if (!primaryColors.some(item => item.value === color)) return
+  primaryColorCookie.value = color
+  appConfig.ui.colors.primary = color
 }
 
 function logout() {
@@ -115,8 +164,28 @@ watch(token, fetchUser, { immediate: true })
             </div>
 
             <div class="border-t border-default pt-4">
+              <p class="mb-3 text-xs font-medium text-muted">
+                {{ t('appearance.primaryColor') }}
+              </p>
+              <div class="grid grid-cols-8 gap-2">
+                <UTooltip v-for="color in primaryColors" :key="color.value" :text="color.label">
+                  <button
+                    type="button"
+                    :aria-label="color.label"
+                    :aria-pressed="primaryColor === color.value"
+                    class="grid size-6 place-items-center rounded-full transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                    :class="[color.class, primaryColor === color.value ? 'ring-2 ring-inverted ring-offset-2 ring-offset-default' : 'hover:scale-110']"
+                    @click="setPrimaryColor(color.value)"
+                  >
+                    <UIcon v-if="primaryColor === color.value" name="i-lucide-check" class="size-4 text-white drop-shadow" />
+                  </button>
+                </UTooltip>
+              </div>
+            </div>
+
+            <div class="border-t border-default pt-4">
               <p class="mb-2 text-xs font-medium text-muted">
-                {{ t('settings.language') }}
+                {{ t('appearance.language') }}
               </p>
               <div class="grid grid-cols-2 gap-1">
                 <UButton
@@ -124,9 +193,11 @@ watch(token, fetchUser, { immediate: true })
                   :key="language.value"
                   :label="language.label"
                   color="neutral"
+                  :disabled="languageSaving"
+                  :loading="languageSaving && locale === language.value"
                   :variant="locale === language.value ? 'soft' : 'ghost'"
                   :class="locale === language.value ? 'justify-center text-primary' : 'justify-center'"
-                  @click="setLocale(language.value)"
+                  @click="setLanguage(language.value)"
                 />
               </div>
             </div>

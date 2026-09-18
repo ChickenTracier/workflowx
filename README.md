@@ -59,7 +59,7 @@ wf/
 
 ### Prerequisites
 
-- Go 1.21+
+- Go 1.26.3+
 - Node.js 18+
 - MySQL 8.0+
 

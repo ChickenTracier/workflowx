@@ -1,3 +1,6 @@
 [submodule "frontend"]
 	path = frontend
-	url = https://gitea.jlj1102.com.cn/jlj1102/ComfyUI_preview_frontend.git
+	url = https://github.com/jlj1102/comfy-minimal-frontend.git
+[submodule "Admin"]
+	path = Admin
+	url = https://github.com/jlj1102/wfx-vben-admin.git

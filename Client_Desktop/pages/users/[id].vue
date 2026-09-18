@@ -1,54 +1,81 @@
 <template>
-  <div>
-    <div v-if="loading" class="text-center py-20">
-      <div class="inline-block w-8 h-8 border-2 border-purple-600 border-t-transparent rounded-full animate-spin"></div>
+  <main class="mx-auto w-full max-w-6xl px-4 py-8 sm:py-12">
+    <div v-if="loading" class="space-y-8">
+      <UCard variant="subtle" :ui="{ body: 'p-6 sm:p-8' }">
+        <div class="flex items-center gap-5">
+          <USkeleton class="size-20 shrink-0 rounded-full sm:size-24" />
+          <div class="flex-1 space-y-3">
+            <USkeleton class="h-7 w-40" />
+            <USkeleton class="h-4 w-56 max-w-full" />
+          </div>
+        </div>
+      </UCard>
+      <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <USkeleton v-for="i in 3" :key="i" class="aspect-[4/3] rounded-xl" />
+      </div>
     </div>
 
-    <div v-else-if="error" class="text-center py-20">
-      <NuxtLink to="/" class="mt-4 inline-block text-sm text-purple-400 hover:text-purple-300">{{ t('workflows.back') }}</NuxtLink>
-    </div>
+    <UEmpty v-else-if="error" icon="i-lucide-user-x" :title="t('errors.notFound')" variant="subtle" class="min-h-80">
+      <template #actions>
+        <UButton :label="t('workflows.back')" icon="i-lucide-arrow-left" to="/" color="neutral" variant="soft" />
+      </template>
+    </UEmpty>
 
     <template v-else-if="user">
-      <div class="max-w-3xl mx-auto">
-        <div class="flex items-center gap-6 mb-8">
-          <img
-            v-if="avatarSrc"
-            :src="avatarSrc"
-            class="w-20 h-20 rounded-full object-cover border-2 border-purple-600/30"
-            :alt="user.username"
-          />
-          <div
-            v-else
-            class="w-20 h-20 rounded-full bg-purple-600 flex items-center justify-center text-white font-bold text-2xl"
-          >
-            {{ user.username?.charAt(0).toUpperCase() }}
+      <UCard class="relative mb-8 overflow-hidden" :ui="{ body: 'p-6 sm:p-8' }">
+        <div class="pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-r from-primary/15 via-primary/5 to-transparent" />
+        <div class="relative flex flex-col items-center gap-5 pt-6 text-center sm:flex-row sm:pt-8 sm:text-left">
+          <UAvatar :src="avatarSrc" :alt="user.username" :text="user.username?.charAt(0)" size="3xl" class="ring-4 ring-default shadow-lg" />
+          <div class="min-w-0 flex-1">
+            <UBadge color="primary" variant="subtle" size="sm" class="mb-2">WorkflowX</UBadge>
+            <h1 class="truncate text-2xl font-semibold tracking-tight text-highlighted sm:text-3xl">{{ user.username }}</h1>
+            <p class="mt-1 truncate text-sm text-muted">{{ user.email }}</p>
           </div>
-          <div>
-            <h1 class="text-2xl font-bold text-white">{{ user.username }}</h1>
-            <p class="text-sm text-gray-400">{{ user.email }}</p>
+          <div class="flex gap-6 rounded-2xl border border-default bg-default/70 px-5 py-3 backdrop-blur">
+            <div class="text-center">
+              <p class="text-lg font-semibold text-highlighted">{{ workflows.length }}</p>
+              <p class="text-xs text-muted">{{ t('profile.workflows') }}</p>
+            </div>
+            <USeparator orientation="vertical" />
+            <div class="text-center">
+              <p class="text-lg font-semibold text-highlighted">{{ favorites.length }}</p>
+              <p class="text-xs text-muted">{{ t('profile.favorites') }}</p>
+            </div>
           </div>
         </div>
+      </UCard>
 
-        <div class="grid grid-cols-1 gap-8">
-          <div>
-            <h2 class="text-lg font-semibold text-white mb-4">{{ t('profile.workflows') }}</h2>
-            <div v-if="workflows.length > 0" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              <ModelCard v-for="w in workflows" :key="w.id" :item="w" :detailLink="`/workflows/${w.id}`" />
-            </div>
-            <p v-else-if="!loadingWorkflows" class="text-gray-500">{{ t('profile.noWorkflows') }}</p>
+      <UTabs
+        :items="[
+          { label: t('profile.workflows'), icon: 'i-lucide-workflow', badge: workflows.length, slot: 'workflows' },
+          { label: t('profile.favorites'), icon: 'i-lucide-heart', badge: favorites.length, slot: 'favorites' }
+        ]"
+        variant="link"
+        class="w-full"
+        :ui="{ list: 'mb-6 w-full border-b border-default', trigger: 'flex-1 sm:flex-none' }"
+      >
+        <template #workflows>
+          <div v-if="loadingWorkflows" class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            <USkeleton v-for="i in 3" :key="i" class="aspect-[4/3] rounded-xl" />
           </div>
+          <div v-else-if="workflows.length > 0" class="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            <ModelCard v-for="w in workflows" :key="w.id" :item="w" :detailLink="`/workflows/${w.id}`" />
+          </div>
+          <UEmpty v-else icon="i-lucide-workflow" :title="t('profile.noWorkflows')" variant="subtle" class="min-h-64" />
+        </template>
 
-          <div>
-            <h2 class="text-lg font-semibold text-white mb-4">{{ t('profile.favorites') }}</h2>
-            <div v-if="favorites.length > 0" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              <ModelCard v-for="f in favorites" :key="'fav-' + f.id" :item="f" :detailLink="f.workflow_json !== undefined ? `/workflows/${f.id}` : `/models/${f.id}`" />
-            </div>
-            <p v-else-if="!loadingFavorites" class="text-gray-500">{{ t('profile.noFavorites') }}</p>
+        <template #favorites>
+          <div v-if="loadingFavorites" class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            <USkeleton v-for="i in 3" :key="i" class="aspect-[4/3] rounded-xl" />
           </div>
-        </div>
-      </div>
+          <div v-else-if="favorites.length > 0" class="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            <ModelCard v-for="f in favorites" :key="'fav-' + f.id" :item="f" :detailLink="f.workflow_json !== undefined ? `/workflows/${f.id}` : `/models/${f.id}`" />
+          </div>
+          <UEmpty v-else icon="i-lucide-heart" :title="t('profile.noFavorites')" variant="subtle" class="min-h-64" />
+        </template>
+      </UTabs>
     </template>
-  </div>
+  </main>
 </template>
 
 <script setup lang="ts">
@@ -59,7 +86,7 @@ const route = useRoute()
 const api = useAPI()
 const config = useRuntimeConfig()
 const token = useCookie('token')
-const toast = useToast()
+const toast = useAppToast()
 
 const user = ref<any>(null)
 const error = ref('')

@@ -1,37 +1,34 @@
 <template>
-  <div>
+  <div class="pb-8">
     <!-- Loading -->
-    <div v-if="loading" class="text-center py-20">
-      <div class="inline-block w-8 h-8 border-2 border-purple-600 border-t-transparent rounded-full animate-spin"></div>
+    <div v-if="loading" class="grid min-h-[50vh] place-items-center">
+      <UIcon name="i-lucide-loader-circle" class="size-8 animate-spin text-primary" />
     </div>
 
     <!-- Error -->
-    <div v-else-if="error" class="text-center py-20">
-      <NuxtLink to="/" class="mt-4 inline-block text-sm text-purple-400 hover:text-purple-300">{{ t('workflows.back') }}</NuxtLink>
+    <div v-else-if="error" class="grid min-h-[50vh] place-items-center">
+      <UButton to="/" :label="t('workflows.back')" icon="i-lucide-arrow-left" color="neutral" variant="soft" />
     </div>
 
     <!-- Content -->
     <template v-else-if="workflow">
-      <NuxtLink to="/workflows" class="inline-flex items-center gap-1 text-sm text-gray-400 hover:text-white mb-6 transition-colors">
-         ← {{ t('workflows.back') }}
-      </NuxtLink>
+      <UButton to="/workflows" :label="t('workflows.back')" icon="i-lucide-arrow-left" color="neutral" variant="ghost" class="mb-5 -ml-2" />
 
-      <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+      <div class="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)] lg:gap-8">
         <!-- Left: Cover + Info -->
-        <div class="lg:col-span-2 space-y-6">
+        <div class="min-w-0 space-y-4 sm:space-y-6">
           <!-- Cover -->
-          <div v-if="workflow.cover_url" class="aspect-video bg-gray-900 rounded-xl overflow-hidden border border-gray-800 relative group">
+          <div v-if="workflow.cover_url" class="group relative aspect-video overflow-hidden rounded-2xl border border-default bg-muted shadow-sm">
             <!-- Normal mode: cover image + hover overlay -->
             <template v-if="!showPreview">
-              <img :src="coverUrl" :alt="workflow.title" class="w-full h-full object-cover" />
-              <button
+              <img :src="coverUrl" :alt="workflow.title" class="h-full w-full object-cover" />
+              <UButton
                 v-if="workflow.workflow_json"
                 @click="showPreview = true"
-                class="absolute top-3 left-3 px-4 py-2 rounded-lg bg-purple-600/90 text-white text-sm font-medium hover:bg-purple-500 transition-colors flex items-center gap-2 shadow-lg opacity-0 group-hover:opacity-100"
-              >
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/></svg>
-                {{ t('workflows.previewGraph') }}
-              </button>
+                :label="t('workflows.previewGraph')"
+                icon="i-lucide-maximize-2"
+                class="absolute top-3 left-3 shadow-lg sm:opacity-0 sm:transition-opacity sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
+              />
             </template>
 
             <!-- Preview mode -->
@@ -43,189 +40,222 @@
           </div>
 
           <!-- Workflow JSON File -->
-          <div v-if="workflow.workflow_json" class="p-4 rounded-xl bg-gray-900 border border-gray-800">
-            <div class="flex items-center justify-between mb-3">
-              <h3 class="text-sm font-semibold text-gray-300">{{ t('workflows.json') }}</h3>
-              <button
+          <UCard v-if="workflow.workflow_json">
+            <div class="flex items-center justify-between gap-4">
+              <div class="min-w-0">
+                <h2 class="font-semibold text-highlighted">{{ t('workflows.json') }}</h2>
+                <div class="mt-2 flex items-center gap-2 text-xs text-muted">
+                  <UBadge color="neutral" variant="soft">.json</UBadge>
+                  <span>{{ (workflow.workflow_json.length / 1024).toFixed(1) }} KB</span>
+                </div>
+              </div>
+              <UButton
                 @click="downloadJson"
-                class="px-3 py-1.5 text-xs rounded-lg bg-purple-600 text-white hover:bg-purple-500 transition-colors"
-              >
-                {{ t('workflows.download') }}
-              </button>
+                :label="t('workflows.download')"
+                icon="i-lucide-download"
+                size="sm"
+                class="shrink-0"
+              />
             </div>
-            <div class="flex items-center gap-2 text-xs text-gray-400">
-              <span class="px-2 py-0.5 rounded bg-gray-800">.json</span>
-              <span>{{ (workflow.workflow_json.length / 1024).toFixed(1) }} KB</span>
-            </div>
-          </div>
+          </UCard>
         </div>
 
         <!-- Right: Meta -->
-        <div class="space-y-6">
-          <div>
-            <span v-if="workflow.category" class="px-2 py-0.5 text-xs rounded-full bg-purple-600/20 text-purple-400 border border-purple-600/30">
-              {{ workflow.category }}
-            </span>
-            <h1 class="text-2xl font-bold text-white mt-2">{{ workflow.title }}</h1>
-            <button
+        <aside class="space-y-5 lg:sticky lg:top-24 lg:self-start">
+          <UCard>
+            <UBadge v-if="workflow.category" color="primary" variant="subtle">{{ workflow.category }}</UBadge>
+            <h1 class="mt-3 break-words text-2xl font-semibold tracking-tight text-highlighted sm:text-3xl">{{ workflow.title }}</h1>
+            <UButton
               v-if="user && workflow.user?.id === user.id"
               @click="deleteWorkflow"
               :disabled="deleting"
-              class="mt-3 px-3 py-1.5 text-xs rounded-lg border border-red-800 text-red-400 hover:bg-red-600/20 hover:text-red-300 transition-colors disabled:opacity-50"
-            >
-              {{ deleting ? t('workflows.deleting') : t('workflows.remove') }}
-            </button>
-          </div>
+              :loading="deleting"
+              :label="deleting ? t('workflows.deleting') : t('workflows.remove')"
+              icon="i-lucide-trash-2"
+              color="error"
+              variant="soft"
+              size="sm"
+              class="mt-4"
+            />
 
-          <p class="text-gray-400 text-sm leading-relaxed prose prose-invert max-w-none" v-html="workflow.description || t('models.noDesc')"></p>
+            <p class="mt-5 whitespace-pre-wrap border-t border-default pt-5 text-sm leading-relaxed text-muted">
+              {{ workflow.description || t('models.noDesc') }}
+            </p>
 
-          <!-- Author -->
-          <div v-if="workflow.user" class="flex items-center gap-3 p-3 rounded-lg bg-gray-900 border border-gray-800">
-            <div class="w-10 h-10 rounded-full bg-purple-600 flex items-center justify-center text-white font-bold text-sm">
-              {{ workflow.user.username?.charAt(0).toUpperCase() }}
+            <!-- Author -->
+            <div v-if="workflow.user" class="mt-5 flex items-center gap-3 border-t border-default pt-5">
+              <UAvatar :text="workflow.user.username?.charAt(0).toUpperCase()" :alt="workflow.user.username" size="md" />
+              <div class="min-w-0">
+                <p class="truncate text-sm font-medium text-highlighted">{{ workflow.user.username }}</p>
+                <p class="text-xs text-muted">{{ workflow.created_at?.slice(0, 10) }}</p>
+              </div>
             </div>
-            <div>
-              <p class="text-sm text-white">{{ workflow.user.username }}</p>
-              <p class="text-xs text-gray-500">{{ workflow.created_at?.slice(0, 10) }}</p>
-            </div>
-          </div>
+          </UCard>
 
           <!-- Stats -->
-          <div class="flex gap-2 p-3 rounded-lg bg-gray-900 border border-gray-800 flex-wrap">
-            <button
-              @click="toggleLike"
-              :disabled="likeLoading"
-              class="flex items-center gap-1 px-3 py-1.5 text-xs rounded-lg transition-colors"
-              :class="workflow.is_liked ? 'bg-pink-600/20 text-pink-400 border border-pink-600/30' : 'bg-gray-800 text-gray-400 hover:text-white border border-gray-700'"
-            >
-              <span>{{ workflow.is_liked ? '❤' : '🤍' }}</span>
-              <span class="font-bold">{{ workflow.like_count || 0 }}</span>
-              <span class="hidden sm:inline">{{ t('workflows.likes') }}</span>
-            </button>
-            <button
-              @click="toggleStar"
-              :disabled="starLoading"
-              class="flex items-center gap-1 px-3 py-1.5 text-xs rounded-lg transition-colors"
-              :class="workflow.is_starred ? 'bg-amber-600/20 text-amber-400 border border-amber-600/30' : 'bg-gray-800 text-gray-400 hover:text-white border border-gray-700'"
-            >
-              <span>{{ workflow.is_starred ? '★' : '☆' }}</span>
-              <span class="font-bold">{{ workflow.star_count || 0 }}</span>
-              <span class="hidden sm:inline">{{ t('workflows.favorites') }}</span>
-            </button>
-            <div class="flex items-center gap-1 px-3 py-1.5 text-xs text-gray-400">
-              <span>👁</span>
-              <span class="font-bold">{{ workflow.view_count || 0 }}</span>
-              <span class="hidden sm:inline">{{ t('workflows.views') }}</span>
+          <UCard>
+            <div class="grid grid-cols-2 gap-2">
+              <UButton
+                @click="toggleLike"
+                :disabled="likeLoading"
+                :loading="likeLoading"
+                :color="workflow.is_liked ? 'error' : 'neutral'"
+                :variant="workflow.is_liked ? 'soft' : 'outline'"
+                icon="i-lucide-heart"
+                class="justify-start"
+              >
+                <span class="font-bold">{{ workflow.like_count || 0 }}</span>
+                <span>{{ t('workflows.likes') }}</span>
+              </UButton>
+              <UButton
+                @click="toggleStar"
+                :disabled="starLoading"
+                :loading="starLoading"
+                :color="workflow.is_starred ? 'warning' : 'neutral'"
+                :variant="workflow.is_starred ? 'soft' : 'outline'"
+                icon="i-lucide-star"
+                class="justify-start"
+              >
+                <span class="font-bold">{{ workflow.star_count || 0 }}</span>
+                <span>{{ t('workflows.favorites') }}</span>
+              </UButton>
+              <div class="flex items-center gap-2 rounded-md px-3 py-2 text-sm text-muted">
+                <UIcon name="i-lucide-eye" class="size-4" />
+                <span class="font-bold">{{ workflow.view_count || 0 }}</span>
+                <span>{{ t('workflows.views') }}</span>
+              </div>
+              <div class="flex items-center gap-2 rounded-md px-3 py-2 text-sm text-muted">
+                <UIcon name="i-lucide-message-circle" class="size-4" />
+                <span class="font-bold">{{ workflow.comment_count || 0 }}</span>
+                <span>{{ t('workflows.comments') }}</span>
+              </div>
             </div>
-            <div class="flex items-center gap-1 px-3 py-1.5 text-xs text-gray-400">
-              <span>💬</span>
-              <span class="font-bold">{{ workflow.comment_count || 0 }}</span>
-              <span class="hidden sm:inline">{{ t('workflows.comments') }}</span>
-            </div>
-          </div>
+          </UCard>
 
           <!-- Model Refs -->
-          <div v-if="workflow.model_refs && workflow.model_refs.length > 0" class="p-4 rounded-xl bg-gray-900 border border-gray-800">
-            <h3 class="text-sm font-semibold text-gray-300 mb-3">{{ t('workflows.models') }} ({{ workflow.model_refs.length }})</h3>
+          <UCard v-if="workflow.model_refs && workflow.model_refs.length > 0">
+            <template #header>
+              <div class="flex items-center justify-between gap-3">
+                <h2 class="font-semibold text-highlighted">{{ t('workflows.models') }}</h2>
+                <UBadge color="neutral" variant="soft">{{ workflow.model_refs.length }}</UBadge>
+              </div>
+            </template>
             <div class="grid gap-2">
               <div
                 v-for="ref in workflow.model_refs"
                 :key="ref.id"
-                class="flex items-center justify-between p-3 rounded-lg bg-gray-800"
+                class="flex items-center justify-between rounded-xl bg-elevated p-3 ring ring-default"
               >
                 <NuxtLink
                   v-if="ref.civitai_model_id"
                   :to="`/models/${ref.civitai_model_id}`"
-                  class="flex items-center gap-3 min-w-0 flex-1 hover:opacity-80 transition-opacity"
+                  class="flex min-w-0 flex-1 items-center gap-3 transition-opacity hover:opacity-75"
                 >
                   <img
                     v-if="ref.preview_url"
                     :src="imageProxy.proxyUrl(ref.preview_url)"
-                    class="w-10 h-10 rounded-lg object-cover flex-shrink-0 bg-gray-700"
+                    :alt="ref.model_name"
+                    class="size-10 shrink-0 rounded-lg bg-muted object-cover"
                   />
                   <div class="min-w-0">
-                    <p class="text-sm text-white truncate">{{ ref.model_name }}</p>
-                    <p class="text-xs text-gray-500 mt-0.5">
-                      <span class="px-1.5 py-0.5 rounded bg-purple-600/20 text-purple-400 text-xs mr-1">{{ ref.model_type }}</span>
+                    <p class="truncate text-sm font-medium text-highlighted">{{ ref.model_name }}</p>
+                    <p class="mt-1 text-xs text-muted">
+                      <span class="mr-1 text-primary">{{ ref.model_type }}</span>
                       {{ t('workflows.node') }}: {{ ref.node_id }}
                     </p>
                   </div>
                 </NuxtLink>
-                <div v-else class="flex items-center gap-3 min-w-0 flex-1">
-                  <div class="w-10 h-10 rounded-lg bg-gray-700 flex items-center justify-center text-gray-500 text-xs flex-shrink-0">M</div>
+                <div v-else class="flex min-w-0 flex-1 items-center gap-3">
+                  <UAvatar text="M" size="md" />
                   <div class="min-w-0">
-                    <p class="text-sm text-white truncate">{{ ref.model_name }}</p>
-                    <p class="text-xs text-gray-500 mt-0.5">
-                      <span class="px-1.5 py-0.5 rounded bg-purple-600/20 text-purple-400 text-xs mr-1">{{ ref.model_type }}</span>
+                    <p class="truncate text-sm font-medium text-highlighted">{{ ref.model_name }}</p>
+                    <p class="mt-1 text-xs text-muted">
+                      <span class="mr-1 text-primary">{{ ref.model_type }}</span>
                       {{ t('workflows.node') }}: {{ ref.node_id }}
                     </p>
                   </div>
                 </div>
               </div>
             </div>
-          </div>
+          </UCard>
 
           <!-- Tags -->
-          <div v-if="workflow.tags" class="flex flex-wrap gap-1">
-            <span
+          <div v-if="workflow.tags" class="flex flex-wrap gap-1.5">
+            <UBadge
               v-for="(tag, i) in workflow.tags.split(',').filter(Boolean)"
               :key="i"
-              class="px-2 py-0.5 text-xs rounded-full bg-gray-800 text-gray-400"
+              color="neutral"
+              variant="soft"
             >
               {{ tag.trim() }}
-            </span>
+            </UBadge>
           </div>
-        </div>
+        </aside>
       </div>
 
       <!-- Comments -->
-      <div class="mt-10 border-t border-gray-800 pt-8">
-        <h3 class="text-sm font-semibold text-gray-300 mb-4">{{ t('workflows.comments') }} ({{ totalComments }})</h3>
+      <UCard class="mt-8 sm:mt-10">
+        <template #header>
+          <div class="flex items-center justify-between gap-3">
+            <h2 class="font-semibold text-highlighted">{{ t('workflows.comments') }}</h2>
+            <UBadge color="neutral" variant="soft">{{ totalComments }}</UBadge>
+          </div>
+        </template>
 
         <!-- New Comment -->
         <div v-if="token" class="mb-6">
-          <textarea
+          <UTextarea
             v-model="newComment"
-            rows="2"
+            :rows="2"
             :placeholder="t('workflows.writeComment')"
-            class="w-full px-3 py-2 text-sm rounded-lg bg-gray-900 border border-gray-700 text-white placeholder-gray-500 focus:outline-none focus:border-purple-600 resize-none"
-          ></textarea>
-          <button
+            class="w-full"
+          />
+          <UButton
             @click="submitComment"
             :disabled="!newComment.trim() || commentSubmitting"
-            class="mt-2 px-4 py-1.5 text-xs rounded-lg bg-purple-600 text-white hover:bg-purple-500 disabled:opacity-50 transition-colors"
-          >
-            {{ commentSubmitting ? '...' : t('workflows.post') }}
-          </button>
+            :loading="commentSubmitting"
+            :label="t('workflows.post')"
+            icon="i-lucide-send"
+            size="sm"
+            class="mt-2"
+          />
         </div>
-        <NuxtLink v-else :to="`/login?redirect=/workflows/${workflow?.id}`" class="inline-block mb-6 text-sm text-purple-400 hover:text-purple-300">
-          {{ t('workflows.loginToComment') }}
-        </NuxtLink>
+        <UButton
+          v-else
+          :to="`/login?redirect=/workflows/${workflow?.id}`"
+          :label="t('workflows.loginToComment')"
+          icon="i-lucide-log-in"
+          color="neutral"
+          variant="soft"
+          class="mb-6"
+        />
 
         <!-- Comment List -->
-        <div v-if="comments.length > 0" class="space-y-3">
-          <div v-for="c in comments" :key="c.id" class="p-3 rounded-lg bg-gray-900 border border-gray-800">
-            <div class="flex items-center gap-2 mb-2">
-              <div class="w-6 h-6 rounded-full bg-purple-600 flex items-center justify-center text-white font-bold text-xs">
-                {{ c.user?.username?.charAt(0).toUpperCase() }}
-              </div>
-              <span class="text-sm text-white">{{ c.user?.username }}</span>
-              <span class="text-xs text-gray-500">{{ c.created_at?.slice(0, 10) }}</span>
-              <button
+        <div v-if="comments.length > 0" class="divide-y divide-default">
+          <article v-for="c in comments" :key="c.id" class="py-4 first:pt-0 last:pb-0">
+            <div class="mb-2 flex min-w-0 items-center gap-2">
+              <UAvatar :text="c.user?.username?.charAt(0).toUpperCase()" :alt="c.user?.username" size="xs" />
+              <span class="truncate text-sm font-medium text-highlighted">{{ c.user?.username }}</span>
+              <span class="shrink-0 text-xs text-muted">{{ c.created_at?.slice(0, 10) }}</span>
+              <UButton
                 v-if="token && user && c.user?.id === user.id"
                 @click="deleteComment(c.id)"
-                class="ml-auto text-xs text-gray-500 hover:text-red-400"
-              >{{ t('workflows.delete') }}</button>
+                :label="t('workflows.delete')"
+                color="error"
+                variant="ghost"
+                size="xs"
+                class="ml-auto shrink-0"
+              />
             </div>
-            <p class="text-sm text-gray-300">{{ c.content }}</p>
-          </div>
+            <p class="whitespace-pre-wrap break-words text-sm text-default">{{ c.content }}</p>
+          </article>
         </div>
-        <div v-else-if="!loadingComments" class="text-sm text-gray-500">{{ t('workflows.noComments') }}</div>
+        <div v-else-if="!loadingComments" class="py-6 text-center text-sm text-muted">{{ t('workflows.noComments') }}</div>
 
         <div v-if="comments.length < totalComments" class="mt-4 text-center">
-          <button @click="loadMoreComments" class="text-sm text-purple-400 hover:text-purple-300">{{ t('workflows.loadMore') }}</button>
+          <UButton @click="loadMoreComments" :label="t('workflows.loadMore')" color="neutral" variant="soft" />
         </div>
-      </div>
+      </UCard>
     </template>
   </div>
 </template>
@@ -239,7 +269,7 @@ const config = useRuntimeConfig()
 const api = useAPI()
 const imageProxy = useImageProxy()
 const token = useCookie('token')
-const toast = useToast()
+const toast = useAppToast()
 
 const workflow = ref<any>(null)
 const user = ref<any>(null)

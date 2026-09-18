@@ -1,159 +1,155 @@
-<template>
-  <nav class="flex items-center justify-between h-16 px-4 border-b border-gray-800 bg-gray-950/80 backdrop-blur sticky top-0 z-50 gap-4">
-    <div class="flex items-center gap-8">
-      <NuxtLink to="/" class="flex items-center shrink-0">
-        <img src="/favicon.png" alt="WorkflowX" class="h-10 w-10" />
-      </NuxtLink>
-      <div class="hidden sm:flex gap-4">
-        <NuxtLink to="/models" class="text-sm text-gray-300 hover:text-white transition-colors">
-          {{ t('nav.models') }}
-        </NuxtLink>
-        <NuxtLink to="/workflows" class="text-sm text-gray-300 hover:text-white transition-colors">
-          {{ t('nav.workflows') }}
-        </NuxtLink>
-      </div>
-    </div>
-
-    <div class="flex-1 max-w-sm mx-4">
-      <div class="relative">
-        <input
-          v-model="searchText"
-          @keyup.enter="doSearch"
-          type="text"
-          :placeholder="t('nav.search')"
-          class="w-full pl-8 pr-3 py-2 text-sm rounded-lg bg-gray-900 border border-gray-700 text-white placeholder-gray-500 focus:outline-none focus:border-purple-600 transition-colors"
-        />
-        <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-500 text-xs">🔍</span>
-      </div>
-    </div>
-
-    <div class="flex items-center gap-3 shrink-0">
-      <template v-if="user">
-        <NuxtLink
-          to="/upload"
-          class="text-sm px-3 py-1.5 rounded-lg bg-purple-600 text-white hover:bg-purple-500 transition-colors"
-        >
-          {{ t('nav.upload') }}
-        </NuxtLink>
-        <div ref="dropdownRef" class="relative">
-          <button
-            @click="showDropdown = !showDropdown"
-            class="w-8 h-8 rounded-full overflow-hidden border-2 border-transparent hover:border-purple-500 transition-colors focus:outline-none"
-          >
-            <img
-              v-if="user.avatar_url"
-              :src="avatarSrc"
-              class="w-full h-full object-cover"
-              :alt="user.username"
-            />
-            <div
-              v-else
-              class="w-full h-full bg-purple-600 flex items-center justify-center text-white font-bold text-sm"
-            >
-              {{ user.username?.charAt(0).toUpperCase() }}
-            </div>
-          </button>
-          <div
-            v-if="showDropdown"
-            class="absolute right-0 mt-2 w-48 bg-gray-900 border border-gray-700 rounded-lg shadow-xl z-50 overflow-hidden"
-          >
-            <NuxtLink
-              :to="`/users/${user?.id}`"
-              @click="showDropdown = false"
-              class="block px-4 py-2 border-b border-gray-800 text-sm text-gray-300 hover:bg-gray-800 transition-colors"
-            >
-              {{ user.username }}
-            </NuxtLink>
-            <NuxtLink
-              to="/settings"
-              @click="showDropdown = false"
-              class="block px-4 py-2 text-sm text-gray-300 hover:bg-gray-800 transition-colors"
-            >
-              {{ t('nav.settings') }}
-            </NuxtLink>
-            <button
-              @click="logout"
-              class="w-full text-left px-4 py-2 text-sm text-gray-300 hover:bg-gray-800 transition-colors"
-            >
-              {{ t('nav.logout') }}
-            </button>
-          </div>
-        </div>
-      </template>
-      <template v-else>
-        <NuxtLink
-          to="/login"
-          class="text-sm px-3 py-1.5 rounded-lg border border-gray-700 text-gray-300 hover:border-gray-500 hover:text-white transition-colors"
-        >
-          {{ t('nav.login') }}
-        </NuxtLink>
-        <NuxtLink
-          to="/register"
-          class="text-sm px-3 py-1.5 rounded-lg bg-purple-600 text-white hover:bg-purple-500 transition-colors"
-        >
-          {{ t('nav.register') }}
-        </NuxtLink>
-      </template>
-    </div>
-  </nav>
-</template>
-
 <script setup lang="ts">
+import type { DropdownMenuItem } from '@nuxt/ui'
+
 import { useLocale } from '~/composables/useLocale'
 
-const { t, setLocale } = useLocale()
-
-const route = useRoute()
+const { locale, t, setLocale } = useLocale()
+const colorMode = useColorMode()
 const token = useCookie('token')
 const user = ref<any>(null)
-const searchText = ref('')
-const showDropdown = ref(false)
-const dropdownRef = ref<HTMLElement | null>(null)
-
 const config = useRuntimeConfig()
+
+const themes = computed(() => [
+  { label: t('appearance.light'), value: 'light', icon: 'i-lucide-sun' },
+  { label: t('appearance.dark'), value: 'dark', icon: 'i-lucide-moon' },
+  { label: t('appearance.system'), value: 'system', icon: 'i-lucide-monitor' },
+])
+
+const languages = computed(() => [
+  { label: t('settings.languageEn'), value: 'en' },
+  { label: t('settings.languageZh'), value: 'zh' },
+])
+
 const avatarSrc = computed(() => {
-  const u = user.value?.avatar_url
-  if (!u) return ''
-  if (u.startsWith('http')) return u
+  const url = user.value?.avatar_url
+  if (!url) return undefined
+  if (url.startsWith('http')) return url
   const serverBase = config.public.apiBase.replace(/\/api\/v1$/, '')
-  const path = u.startsWith('/') ? u : '/' + u
-  return serverBase + path.replace(/\/Avatars\//i, '/avatars/')
+  return serverBase + (url.startsWith('/') ? url : `/${url}`).replace(/\/Avatars\//i, '/avatars/')
 })
 
+const navItems = computed<DropdownMenuItem[]>(() => [
+  { label: t('nav.models'), icon: 'i-lucide-box', to: '/models' },
+  { label: t('nav.workflows'), icon: 'i-lucide-workflow', to: '/workflows' },
+  { label: 'Docs', icon: 'i-lucide-book-open', to: '/docs/' },
+  { label: 'Dev', icon: 'i-lucide-code-xml', to: '/dev/' },
+])
+
+const userItems = computed<DropdownMenuItem[][]>(() => [
+  [{ label: user.value?.username, type: 'label' }],
+  [
+    { label: user.value?.username, icon: 'i-lucide-user', to: `/users/${user.value?.id}` },
+    { label: t('nav.settings'), icon: 'i-lucide-settings', to: '/settings' },
+  ],
+  [{ label: t('nav.logout'), icon: 'i-lucide-log-out', color: 'error', onSelect: logout }],
+])
+
 async function fetchUser() {
-  if (!token.value) { user.value = null; return }
+  if (!token.value) {
+    user.value = null
+    return
+  }
   try {
-    const api = useAPI()
-    const res = await api.me()
+    const res = await useAPI().me()
     if (res.code === 0) {
       user.value = res.data
       if (res.data.preferred_language) setLocale(res.data.preferred_language)
+    } else {
+      token.value = null
+      user.value = null
     }
-    else { token.value = null; user.value = null }
-  } catch { token.value = null; user.value = null }
-}
-
-function doSearch() {
-  const q = searchText.value.trim()
-  if (!q) return
-  const target = route.path.startsWith('/workflows') ? '/workflows' : '/models'
-  navigateTo(`${target}?search=${encodeURIComponent(q)}`)
-}
-
-function onDocClick(e: MouseEvent) {
-  if (dropdownRef.value && !dropdownRef.value.contains(e.target as Node)) {
-    showDropdown.value = false
+  } catch {
+    token.value = null
+    user.value = null
   }
 }
-
-onMounted(() => document.addEventListener('click', onDocClick))
-onUnmounted(() => document.removeEventListener('click', onDocClick))
-
-watch(token, () => fetchUser(), { immediate: true })
 
 function logout() {
   token.value = null
   user.value = null
   navigateTo('/')
 }
+
+watch(token, fetchUser, { immediate: true })
 </script>
+
+<template>
+  <header class="sticky top-0 z-50 border-b border-default bg-default/85 backdrop-blur-xl">
+    <div class="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4">
+      <NuxtLink to="/" class="group flex shrink-0 items-center gap-2" aria-label="WorkflowX">
+        <span class="grid size-9 place-items-center rounded-xl bg-primary text-white shadow-lg shadow-primary/20 transition-transform group-hover:-rotate-3">
+          <UIcon name="i-lucide-workflow" class="size-5" />
+        </span>
+        <span class="hidden text-lg font-semibold tracking-tight sm:block">Workflow<span class="text-primary">X</span></span>
+      </NuxtLink>
+
+      <nav class="hidden items-center gap-1 md:flex" aria-label="Primary navigation">
+        <UButton v-for="item in navItems" :key="String(item.label)" :to="item.to" :label="item.label" color="neutral" variant="ghost" />
+      </nav>
+
+      <div class="ml-auto w-auto sm:w-full sm:max-w-xs lg:max-w-sm">
+        <AppSearch />
+      </div>
+
+      <UPopover :content="{ align: 'end', sideOffset: 8 }">
+        <UButton icon="i-lucide-palette" color="neutral" variant="ghost" :aria-label="t('appearance.title')" />
+
+        <template #content>
+          <div class="w-72 space-y-4 p-4">
+            <div>
+              <p class="mb-2 text-xs font-medium text-muted">
+                {{ t('appearance.theme') }}
+              </p>
+              <div class="grid grid-cols-3 gap-1">
+                <UButton
+                  v-for="theme in themes"
+                  :key="theme.value"
+                  :label="theme.label"
+                  :icon="theme.icon"
+                  :color="colorMode.preference === theme.value ? 'primary' : 'neutral'"
+                  :variant="colorMode.preference === theme.value ? 'soft' : 'ghost'"
+                  class="justify-center"
+                  @click="colorMode.preference = theme.value"
+                />
+              </div>
+            </div>
+
+            <div class="border-t border-default pt-4">
+              <p class="mb-2 text-xs font-medium text-muted">
+                {{ t('settings.language') }}
+              </p>
+              <div class="grid grid-cols-2 gap-1">
+                <UButton
+                  v-for="language in languages"
+                  :key="language.value"
+                  :label="language.label"
+                  color="neutral"
+                  :variant="locale === language.value ? 'soft' : 'ghost'"
+                  :class="locale === language.value ? 'justify-center text-primary' : 'justify-center'"
+                  @click="setLocale(language.value)"
+                />
+              </div>
+            </div>
+          </div>
+        </template>
+      </UPopover>
+
+      <template v-if="user">
+        <UButton :label="t('nav.upload')" icon="i-lucide-upload" to="/upload" class="hidden sm:flex" />
+        <UDropdownMenu :items="userItems" :content="{ align: 'end' }">
+          <UButton color="neutral" variant="ghost" class="rounded-full p-0.5" :aria-label="user.username">
+            <UAvatar :src="avatarSrc" :alt="user.username" :text="user.username?.charAt(0)" size="sm" />
+          </UButton>
+        </UDropdownMenu>
+      </template>
+      <template v-else>
+        <UButton :label="t('nav.login')" to="/login" color="neutral" variant="ghost" class="hidden sm:flex" />
+        <UButton :label="t('nav.register')" to="/register" class="hidden sm:flex" />
+      </template>
+
+      <UDropdownMenu :items="navItems" :content="{ align: 'end' }" class="md:hidden">
+        <UButton icon="i-lucide-menu" color="neutral" variant="ghost" aria-label="Menu" />
+      </UDropdownMenu>
+    </div>
+  </header>
+</template>

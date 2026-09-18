@@ -1,102 +1,103 @@
 <template>
-  <div class="max-w-lg mx-auto">
-    <h1 class="text-2xl font-bold text-white mb-8">{{ t('settings.title') }}</h1>
+  <main class="mx-auto w-full max-w-3xl px-4 py-8 sm:py-12">
+    <header class="mb-8 flex items-center gap-4">
+      <div class="grid size-11 shrink-0 place-items-center rounded-2xl bg-primary/10 text-primary ring-1 ring-primary/20">
+        <UIcon name="i-lucide-settings-2" class="size-5" />
+      </div>
+      <div>
+        <p class="text-sm font-medium text-primary">WorkflowX</p>
+        <h1 class="text-2xl font-semibold tracking-tight text-highlighted sm:text-3xl">{{ t('settings.title') }}</h1>
+      </div>
+    </header>
 
-    <div v-if="loading" class="text-center py-10">
-      <div class="inline-block w-6 h-6 border-2 border-purple-600 border-t-transparent rounded-full animate-spin"></div>
-    </div>
-
-    <template v-else-if="user">
-      <div class="space-y-6">
-        <div class="p-4 rounded-xl bg-gray-900 border border-gray-800">
-          <div class="flex items-center gap-4 mb-4">
-            <label class="cursor-pointer group relative">
-              <input type="file" accept=".jpg,.jpeg,.png,.webp" @change="handleAvatar" class="hidden" />
-              <img
-                v-if="user.avatar_url"
-                :src="avatarSrc"
-                class="w-16 h-16 rounded-full object-cover group-hover:opacity-70 transition-opacity"
-                :alt="user.username"
-              />
-              <div
-                v-else
-                class="w-16 h-16 rounded-full bg-purple-600 flex items-center justify-center text-white font-bold text-xl group-hover:opacity-70 transition-opacity"
-              >
-                {{ user.username?.charAt(0).toUpperCase() }}
-              </div>
-              <span class="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 text-xs text-white bg-black/40 rounded-full">{{ t('settings.avatar') }}</span>
-            </label>
-            <div>
-              <p class="text-lg text-white font-semibold">{{ user.username }}</p>
-              <p class="text-sm text-gray-400">{{ user.email }}</p>
-            </div>
-          </div>
-
-          <div class="space-y-3">
-            <div>
-              <label class="block text-xs text-gray-400 mb-1">{{ t('settings.username') }}</label>
-              <input
-                v-model="newUsername"
-                type="text"
-                maxlength="64"
-                class="w-full px-3 py-2 text-sm rounded-lg bg-gray-800 border border-gray-700 text-white placeholder-gray-500 focus:outline-none focus:border-purple-600"
-                :placeholder="user.username"
-              />
-            </div>
-            <button
-              @click="saveProfile"
-              :disabled="saving"
-              class="px-4 py-2 text-sm rounded-lg bg-purple-600 text-white hover:bg-purple-500 disabled:opacity-50 transition-colors"
-            >
-              {{ saving ? t('settings.saving') : t('settings.save') }}
-            </button>
-          </div>
-        </div>
-
-        <div class="p-4 rounded-xl bg-gray-900 border border-gray-800">
-          <h3 class="text-sm font-semibold text-gray-300 mb-4">{{ t('settings.privacy') }}</h3>
-          <div class="flex items-center justify-between">
-            <div>
-              <p class="text-sm text-white">{{ t('settings.privateFavorites') }}</p>
-              <p class="text-xs text-gray-500 mt-0.5">{{ t('settings.privateFavoritesDesc') }}</p>
-            </div>
-            <button
-              @click="toggleFavorites"
-              :disabled="saving"
-              class="relative w-11 h-6 rounded-full transition-colors duration-200"
-              :class="user.private_favorites ? 'bg-purple-600' : 'bg-gray-700'"
-            >
-              <span
-                class="absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform duration-200"
-                :class="user.private_favorites ? 'translate-x-5' : 'translate-x-0'"
-              ></span>
-            </button>
-          </div>
-        </div>
-
-        <div class="p-4 rounded-xl bg-gray-900 border border-gray-800">
-          <h3 class="text-sm font-semibold text-gray-300 mb-4">{{ t('settings.language') }}</h3>
-          <div class="flex gap-2">
-            <button
-              @click="setLang('en')"
-              class="px-4 py-2 text-sm rounded-lg border transition-colors"
-              :class="locale === 'en' ? 'bg-purple-600 text-white border-purple-600' : 'bg-gray-800 text-gray-400 border-gray-700 hover:text-white'"
-            >{{ t('settings.languageEn') }}</button>
-            <button
-              @click="setLang('zh')"
-              class="px-4 py-2 text-sm rounded-lg border transition-colors"
-              :class="locale === 'zh' ? 'bg-purple-600 text-white border-purple-600' : 'bg-gray-800 text-gray-400 border-gray-700 hover:text-white'"
-            >{{ t('settings.languageZh') }}</button>
-          </div>
+    <UCard v-if="loading" variant="subtle" class="overflow-hidden">
+      <div class="flex items-center gap-4">
+        <USkeleton class="size-20 rounded-full" />
+        <div class="flex-1 space-y-2">
+          <USkeleton class="h-5 w-36" />
+          <USkeleton class="h-4 w-52 max-w-full" />
         </div>
       </div>
-    </template>
+      <USkeleton class="mt-8 h-10 w-full" />
+    </UCard>
 
-    <div v-else class="text-center py-10">
-      <p class="text-gray-400">{{ t('settings.loginPrompt') }}</p>
-      <NuxtLink to="/login?redirect=/settings" class="mt-4 inline-block text-sm text-purple-400 hover:text-purple-300">{{ t('nav.login') }}</NuxtLink>
+    <div v-else-if="user" class="space-y-5">
+      <UCard :ui="{ body: 'p-5 sm:p-6' }">
+        <div class="flex flex-col gap-6 sm:flex-row sm:items-center">
+          <label class="group relative mx-auto block shrink-0 cursor-pointer sm:mx-0">
+            <input type="file" accept=".jpg,.jpeg,.png,.webp" class="sr-only" @change="handleAvatar" />
+            <UAvatar :src="avatarSrc" :alt="user.username" :text="user.username?.charAt(0)" size="3xl" class="ring-4 ring-primary/10" />
+            <span class="absolute inset-0 grid place-items-center rounded-full bg-neutral-950/60 text-xs font-medium text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
+              {{ t('settings.avatar') }}
+            </span>
+            <span v-if="avatarFile" class="absolute -bottom-1 -right-1 grid size-7 place-items-center rounded-full bg-success text-white ring-4 ring-default">
+              <UIcon name="i-lucide-check" class="size-4" />
+            </span>
+          </label>
+
+          <div class="min-w-0 flex-1 text-center sm:text-left">
+            <h2 class="truncate text-xl font-semibold text-highlighted">{{ user.username }}</h2>
+            <p class="truncate text-sm text-muted">{{ user.email }}</p>
+          </div>
+        </div>
+
+        <USeparator class="my-6" />
+
+        <div class="flex flex-col gap-4 sm:flex-row sm:items-end">
+          <UFormField :label="t('settings.username')" class="flex-1">
+            <UInput v-model="newUsername" type="text" maxlength="64" size="lg" icon="i-lucide-user" class="w-full" :placeholder="user.username" />
+          </UFormField>
+          <UButton :label="saving ? t('settings.saving') : t('settings.save')" icon="i-lucide-save" size="lg" :loading="saving" :disabled="saving" class="justify-center sm:min-w-32" @click="saveProfile" />
+        </div>
+      </UCard>
+
+      <div class="grid gap-5 md:grid-cols-2">
+        <UCard :ui="{ body: 'p-5 sm:p-6' }">
+          <div class="mb-5 flex items-center gap-3">
+            <span class="grid size-9 place-items-center rounded-xl bg-primary/10 text-primary">
+              <UIcon name="i-lucide-shield-check" class="size-4" />
+            </span>
+            <h2 class="font-semibold text-highlighted">{{ t('settings.privacy') }}</h2>
+          </div>
+          <USwitch
+            :model-value="user.private_favorites"
+            :label="t('settings.privateFavorites')"
+            :description="t('settings.privateFavoritesDesc')"
+            :loading="saving"
+            :disabled="saving"
+            class="w-full justify-between"
+            :ui="{ root: 'flex-row-reverse items-center gap-4', wrapper: 'flex-1' }"
+            @update:model-value="toggleFavorites"
+          />
+        </UCard>
+
+        <UCard :ui="{ body: 'p-5 sm:p-6' }">
+          <div class="mb-5 flex items-center gap-3">
+            <span class="grid size-9 place-items-center rounded-xl bg-primary/10 text-primary">
+              <UIcon name="i-lucide-languages" class="size-4" />
+            </span>
+            <h2 class="font-semibold text-highlighted">{{ t('settings.language') }}</h2>
+          </div>
+          <div class="grid grid-cols-2 gap-2 rounded-xl bg-elevated p-1">
+            <UButton :label="t('settings.languageEn')" :variant="locale === 'en' ? 'solid' : 'ghost'" :color="locale === 'en' ? 'primary' : 'neutral'" block @click="setLang('en')" />
+            <UButton :label="t('settings.languageZh')" :variant="locale === 'zh' ? 'solid' : 'ghost'" :color="locale === 'zh' ? 'primary' : 'neutral'" block @click="setLang('zh')" />
+          </div>
+        </UCard>
+      </div>
     </div>
-  </div>
+
+    <UEmpty
+      v-else
+      icon="i-lucide-lock-keyhole"
+      :title="t('settings.loginPrompt')"
+      variant="subtle"
+      class="min-h-72"
+    >
+      <template #actions>
+        <UButton :label="t('nav.login')" icon="i-lucide-log-in" to="/login?redirect=/settings" />
+      </template>
+    </UEmpty>
+  </main>
 </template>
 
 <script setup lang="ts">
@@ -106,7 +107,7 @@ const api = useAPI()
 const token = useCookie('token')
 const config = useRuntimeConfig()
 const { locale, setLocale, t } = useLocale()
-const toast = useToast()
+const toast = useAppToast()
 
 const user = ref<any>(null)
 const loading = ref(true)

@@ -9,6 +9,13 @@ export default {
     register: '注册',
     search: '搜索...',
   },
+  appearance: {
+    title: '外观',
+    theme: '主题',
+    light: '浅色',
+    dark: '深色',
+    system: '跟随系统',
+  },
   models: {
     title: 'AI 模型',
     browse: '浏览 Civitai 模型',
@@ -23,6 +30,7 @@ export default {
     favorite: '收藏',
     favorited: '已收藏',
     preview: '预览',
+    imageFailed: '图片加载失败',
     noDesc: '暂无描述',
     loading: '加载中...',
     search: '搜索',

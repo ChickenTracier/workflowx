@@ -1,42 +1,67 @@
 <template>
-  <div>
-    <div class="text-center py-12">
-      <h1 class="text-4xl sm:text-5xl font-bold mb-4 bg-gradient-to-r from-purple-400 to-pink-400 bg-clip-text text-transparent">
-        {{ t('models.title') }}
-      </h1>
-      <p class="text-gray-400 text-lg">{{ t('models.browse') }}</p>
-    </div>
+  <div class="space-y-8 sm:space-y-10">
+    <header class="relative isolate overflow-hidden rounded-3xl border border-gray-200 bg-white px-6 py-12 shadow-sm dark:border-gray-800 dark:bg-gray-950 sm:px-10 sm:py-16">
+      <div class="absolute inset-0 -z-10 bg-[radial-gradient(circle_at_top_left,rgba(139,92,246,0.18),transparent_42%),radial-gradient(circle_at_bottom_right,rgba(236,72,153,0.12),transparent_38%)] dark:bg-[radial-gradient(circle_at_top_left,rgba(139,92,246,0.22),transparent_42%),radial-gradient(circle_at_bottom_right,rgba(236,72,153,0.16),transparent_38%)]" />
+      <div class="absolute -right-12 -top-12 -z-10 size-48 rounded-full border border-violet-300/50 dark:border-violet-500/20" />
+      <div class="mx-auto max-w-3xl text-center">
+        <div class="mb-5 flex justify-center">
+          <UBadge color="primary" variant="subtle" size="lg" class="rounded-full px-3">
+            <UIcon name="i-lucide-box" class="size-4" />
+            {{ t('nav.models') }}
+          </UBadge>
+        </div>
+        <h1 class="text-balance text-4xl font-bold tracking-tight text-gray-950 sm:text-6xl dark:text-white">
+          {{ t('models.title') }}
+        </h1>
+        <p class="mx-auto mt-4 max-w-2xl text-pretty text-base leading-7 text-gray-600 sm:text-lg dark:text-gray-300">
+          {{ t('models.browse') }}
+        </p>
+        <UBadge v-if="search" color="neutral" variant="outline" class="mt-6 max-w-full rounded-full">
+          <UIcon name="i-lucide-search" class="size-3.5 shrink-0" />
+          <span class="truncate">{{ t('models.search') }}: {{ search }}</span>
+        </UBadge>
+      </div>
+    </header>
 
-    <div v-if="loading" class="text-center py-20">
-      <div class="inline-block w-8 h-8 border-2 border-purple-600 border-t-transparent rounded-full animate-spin"></div>
-    </div>
+    <section :aria-busy="loading" :aria-label="t('models.title')">
+      <div v-if="loading" class="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <UCard v-for="n in 8" :key="n" :ui="{ body: 'p-0 sm:p-0' }" class="overflow-hidden">
+          <USkeleton class="aspect-[4/3] w-full rounded-none" />
+          <div class="space-y-3 p-4">
+            <USkeleton class="h-5 w-3/4" />
+            <USkeleton class="h-4 w-full" />
+            <USkeleton class="h-4 w-2/3" />
+          </div>
+        </UCard>
+      </div>
 
-    <div v-else-if="error" class="text-center py-20">
-      <button @click="fetchData" class="mt-4 text-sm text-purple-400 hover:text-purple-300">{{ t('models.retry') }}</button>
-    </div>
+      <UCard v-else-if="error" class="mx-auto max-w-xl">
+        <div class="flex flex-col items-center px-4 py-10 text-center">
+          <span class="mb-5 grid size-12 place-items-center rounded-2xl bg-red-50 text-red-600 dark:bg-red-950/50 dark:text-red-400">
+            <UIcon name="i-lucide-circle-alert" class="size-6" />
+          </span>
+          <p class="text-base font-medium text-gray-950 dark:text-white">{{ t('errors.loadFailed') }}</p>
+          <UButton class="mt-6" icon="i-lucide-refresh-cw" :label="t('models.retry')" @click="fetchData" />
+        </div>
+      </UCard>
 
-    <div v-else-if="items.length > 0" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-      <ModelCard v-for="item in items" :key="item.id" :item="item" :detailLink="`/models/${item.id}`" />
-    </div>
+      <div v-else-if="items.length > 0" class="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <ModelCard v-for="item in items" :key="item.id" :item="item" :detail-link="`/models/${item.id}`" />
+      </div>
 
-    <div v-else class="text-center py-20">
-      <p class="text-gray-500 text-lg">{{ t('models.noResults') }}</p>
-    </div>
+      <UCard v-else class="mx-auto max-w-xl">
+        <div class="flex flex-col items-center px-4 py-12 text-center">
+          <span class="mb-5 grid size-14 place-items-center rounded-2xl bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400">
+            <UIcon name="i-lucide-package-open" class="size-7" />
+          </span>
+          <p class="text-lg font-semibold text-gray-950 dark:text-white">{{ t('models.noResults') }}</p>
+        </div>
+      </UCard>
 
-    <div v-if="!search && totalPages > 1" class="flex justify-center gap-2 mt-10">
-      <button v-for="p in totalPages" :key="p" @click="page = p; fetchData()"
-        class="px-4 py-2 text-sm rounded-lg transition-colors"
-        :class="p === page ? 'bg-purple-600 text-white' : 'bg-gray-900 text-gray-400 hover:text-white border border-gray-800'">
-        {{ p }}
-      </button>
-    </div>
-
-    <div v-if="search && nextCursor" class="flex justify-center mt-10">
-      <button @click="loadMore" :disabled="loadingMore"
-        class="px-8 py-3 rounded-xl bg-gray-900 border border-gray-800 text-gray-300 hover:border-purple-600 hover:text-white disabled:opacity-50 transition-colors text-sm">
-        {{ loadingMore ? t('models.loading') : t('models.loadMore') }}
-      </button>
-    </div>
+      <nav v-if="!loading && !error && paginationTotal > pageSize" class="mt-10 flex justify-center" :aria-label="t('models.title')">
+        <UPagination v-model:page="page" :total="paginationTotal" :items-per-page="pageSize" show-edges @update:page="fetchData" />
+      </nav>
+    </section>
   </div>
 </template>
 
@@ -47,15 +72,17 @@ const { t } = useLocale()
 
 const route = useRoute()
 const api = useAPI()
-const toast = useToast()
+const toast = useAppToast()
 const search = ref((route.query.search as string) || '')
+const pageSize = 20
 const page = ref(1)
-const totalPages = ref(1)
+const totalItems = ref(0)
+const maxSearchPage = ref(1)
+const searchCursors = ref<Record<number, string>>({ 1: '' })
 const items = ref<any[]>([])
 const loading = ref(false)
-const loadingMore = ref(false)
 const error = ref('')
-const nextCursor = ref('')
+const paginationTotal = computed(() => search.value ? maxSearchPage.value * pageSize : totalItems.value)
 
 useHead(() => ({
   title: search.value
@@ -67,34 +94,36 @@ async function fetchData() {
   loading.value = true
   error.value = ''
   items.value = []
-  nextCursor.value = ''
   try {
-    const params: Record<string, string> = { limit: '100' }
-    if (search.value) { params.query = search.value }
+    const params: Record<string, string> = { limit: String(pageSize) }
+    if (search.value) {
+      params.query = search.value
+      if (page.value > 1) params.cursor = searchCursors.value[page.value] || ''
+    }
     else { params.page = String(page.value) }
     const res = await api.searchModels(params)
     if (res.code === 0) {
       items.value = res.data.items || []
-      nextCursor.value = res.data.metadata?.nextCursor || ''
-      totalPages.value = res.data.metadata?.totalPages || 1
+      if (search.value) {
+        const nextCursor = res.data.metadata?.nextCursor || ''
+        if (nextCursor) {
+          searchCursors.value[page.value + 1] = nextCursor
+          maxSearchPage.value = Math.max(maxSearchPage.value, page.value + 1)
+        }
+      } else {
+        totalItems.value = res.data.metadata?.totalItems || items.value.length
+      }
     }
   } catch (e: any) { error.value = 'error'; toast.error(e.message || t('errors.loadFailed')) }
   finally { loading.value = false }
 }
 
-async function loadMore() {
-  if (!nextCursor.value) return
-  loadingMore.value = true
-  try {
-    const res = await api.searchModels({ query: search.value, cursor: nextCursor.value, limit: '100' })
-    if (res.code === 0) {
-      items.value = [...items.value, ...(res.data.items || [])]
-      nextCursor.value = res.data.metadata?.nextCursor || ''
-    }
-  } catch (e: any) { toast.error(e.message || t('errors.loadFailed')) }
-  finally { loadingMore.value = false }
-}
-
-watch(() => route.query.search, (v) => { search.value = (v as string) || ''; page.value = 1; fetchData() })
+watch(() => route.query.search, (v) => {
+  search.value = (v as string) || ''
+  page.value = 1
+  maxSearchPage.value = 1
+  searchCursors.value = { 1: '' }
+  fetchData()
+})
 onMounted(fetchData)
 </script>

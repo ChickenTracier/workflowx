@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.7.5 — Nuxt UI SaaS Redesign
+
+- **Official Nuxt UI foundation**: migrated Client Desktop to Nuxt UI 4.11, Tailwind CSS 4, and the minimum compatible Nuxt 4.1 release
+- **Responsive SaaS shell**: added a compact product header, mobile navigation, account menu, documentation links, and a shared footer
+- **Global command search**: models and workflows can be searched together from a keyboard-accessible command palette with debounced, stale-safe API requests
+- **Complete color modes**: light, dark, and system themes now use Nuxt UI semantic colors throughout the client
+- **Full client redesign**: model/workflow discovery and details, authentication, upload, settings, profiles, AI summaries, comments, and workflow preview now share responsive Nuxt UI patterns
+- **Unified notifications**: retained server-error translation, error codes, and URL redaction while replacing the custom toast renderer with Nuxt UI notifications
+- **Safer workflow descriptions**: user-authored workflow descriptions are rendered as text instead of unsanitized HTML
+- **Strict Nuxt checks**: added the standard Nuxt 4 TypeScript project references and a reproducible `npm run typecheck` command
+
 ## v0.7.4 — Reactive Localization & Safe AI Summaries
 
 - **SSR-safe locale state**: locale now uses request-scoped Nuxt state with cookie persistence, `Accept-Language` fallback, and one-time `localStorage` migration

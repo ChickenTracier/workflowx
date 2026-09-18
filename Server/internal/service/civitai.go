@@ -175,6 +175,17 @@ func (s *CivitaiService) SearchModels(params ModelSearchParams) (*CivitaiSearchR
 		return cachedResult, nil
 	}
 
+	if params.Query != "" && params.Cursor != "" {
+		result, err := s.doSearchModels(params)
+		if err != nil {
+			return nil, err
+		}
+		if s.cacheService != nil {
+			go s.cacheService.Set(cacheKey, marshalTruncated(result))
+		}
+		return result, nil
+	}
+
 	if params.Query == "" && params.Cursor == "" {
 		result, err := s.doSearchModels(params)
 		if err != nil {
@@ -284,13 +295,8 @@ func mergeResults(remote *CivitaiSearchResult, local *LocalSearchResult) *Civita
 	})
 
 	return &CivitaiSearchResult{
-		Items: merged,
-		Metadata: SearchMetadata{
-			TotalItems:  len(merged),
-			PageSize:    len(merged),
-			TotalPages:  1,
-			CurrentPage: 1,
-		},
+		Items:    merged,
+		Metadata: remote.Metadata,
 	}
 }
 

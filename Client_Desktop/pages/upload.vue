@@ -1,135 +1,158 @@
 <template>
-  <div class="max-w-2xl mx-auto mt-12">
-    <h1 class="text-2xl font-bold text-center mb-2">{{ t('upload.title') }}</h1>
-    <p class="text-sm text-gray-400 text-center mb-8">{{ t('upload.subtitle') }}</p>
+  <main class="mx-auto w-full max-w-5xl px-4 py-8 sm:py-12">
+    <header class="mx-auto mb-8 max-w-2xl text-center">
+      <div class="mx-auto mb-4 grid size-12 place-items-center rounded-2xl bg-primary/10 text-primary ring-1 ring-primary/20">
+        <UIcon name="i-lucide-cloud-upload" class="size-6" />
+      </div>
+      <h1 class="text-3xl font-semibold tracking-tight text-highlighted sm:text-4xl">{{ t('upload.title') }}</h1>
+      <p class="mt-3 text-sm leading-6 text-muted sm:text-base">{{ t('upload.subtitle') }}</p>
+    </header>
 
-    <form @submit.prevent="handleSubmit" class="space-y-5">
-      <!-- JSON Upload -->
-      <div>
-          <label class="block text-sm text-gray-400 mb-1">{{ t('upload.jsonLabel') }}</label>
+    <form class="space-y-6" @submit.prevent="handleSubmit">
+      <UCard :ui="{ header: 'p-5 sm:px-6', body: 'p-5 sm:p-6' }">
+        <template #header>
+          <div class="flex items-center gap-3">
+            <span class="grid size-9 place-items-center rounded-xl bg-primary/10 text-primary"><UIcon name="i-lucide-workflow" class="size-4" /></span>
+            <div>
+              <h2 class="font-semibold text-highlighted">{{ t('upload.jsonLabel') }}</h2>
+              <p class="text-xs text-muted">{{ t('upload.jsonHint') }}</p>
+            </div>
+          </div>
+        </template>
+
         <div
-          class="border-2 border-dashed rounded-xl p-8 text-center transition-colors cursor-pointer"
-          :class="jsonDrag ? 'border-purple-500 bg-purple-600/5' : jsonFile ? 'border-green-700 bg-green-900/10' : 'border-gray-700 hover:border-gray-500'"
+          class="group rounded-2xl border-2 border-dashed p-6 text-center transition sm:p-10"
+          :class="jsonDrag ? 'border-primary bg-primary/5' : jsonFile ? 'border-success/60 bg-success/5' : 'cursor-pointer border-default hover:border-primary/60 hover:bg-elevated/60'"
+          role="button"
+          tabindex="0"
           @dragover.prevent="jsonDrag = true"
           @dragleave="jsonDrag = false"
           @drop.prevent="handleJsonDrop"
-          @click="$refs.jsonInputRef?.click()"
+          @click="jsonInputRef?.click()"
+          @keydown.enter.prevent="jsonInputRef?.click()"
+          @keydown.space.prevent="jsonInputRef?.click()"
         >
-          <input ref="jsonInputRef" type="file" accept=".json" @change="handleJsonFile" class="hidden" />
+          <input ref="jsonInputRef" type="file" accept=".json" class="sr-only" @change="handleJsonFile" />
           <template v-if="jsonFile">
-            <p class="text-green-400 text-sm">{{ jsonFile.name }}</p>
-            <p class="text-gray-500 text-xs mt-1">{{ (jsonFile.size / 1024).toFixed(1) }} KB</p>
-            <button type="button" @click.stop="clearJson" class="mt-2 text-xs text-red-400 hover:text-red-300">{{ t('upload.remove') }}</button>
+            <span class="mx-auto mb-3 grid size-11 place-items-center rounded-full bg-success/10 text-success"><UIcon name="i-lucide-file-check-2" class="size-5" /></span>
+            <p class="truncate text-sm font-medium text-highlighted">{{ jsonFile.name }}</p>
+            <p class="mt-1 text-xs text-muted">{{ (jsonFile.size / 1024).toFixed(1) }} KB</p>
+            <UButton type="button" :label="t('upload.remove')" icon="i-lucide-trash-2" color="error" variant="ghost" size="xs" class="mt-3" @click.stop="clearJson" />
           </template>
           <template v-else>
-            <p class="text-gray-400 text-sm">{{ t('upload.jsonHint') }}</p>
+            <span class="mx-auto mb-3 grid size-11 place-items-center rounded-full bg-elevated text-muted transition group-hover:text-primary"><UIcon name="i-lucide-file-json-2" class="size-5" /></span>
+            <p class="text-sm font-medium text-toned">{{ t('upload.jsonHint') }}</p>
           </template>
         </div>
-      </div>
 
-      <!-- Detected Models -->
-      <div v-if="detectedModels.length > 0">
-        <label class="block text-sm text-gray-400 mb-2">{{ t('upload.detectedModels') }} ({{ detectedModels.length }})</label>
-        <div class="space-y-2">
-          <div v-for="(m, i) in detectedModels" :key="i" class="p-3 rounded-lg bg-gray-900 border border-gray-800">
-            <div class="flex items-center gap-2 mb-2">
-              <span class="px-2 py-0.5 text-xs rounded-full bg-purple-600/20 text-purple-400 border border-purple-600/30">{{ m.modelType }}</span>
-              <span class="text-sm text-white truncate flex-1" :title="m.modelName">{{ m.modelName }}</span>
-              <span class="text-xs text-gray-500">{{ t('workflows.node') }} #{{ m.nodeID }}</span>
-            </div>
-            <!-- Search input -->
-            <div class="relative">
-              <input
-                v-model="m.searchQuery"
-                @keyup.enter="searchModel(i)"
-                type="text"
-                class="w-full pl-3 pr-16 py-2 text-xs rounded-lg bg-gray-800 border border-gray-700 text-white placeholder-gray-500 focus:outline-none focus:border-purple-600 transition-colors"
-                :placeholder="t('upload.searchPlaceholder').replace('{type}', m.modelType)"
-              />
-              <button type="button" @click="searchModel(i)" class="absolute right-1 top-1/2 -translate-y-1/2 px-2 py-1 text-xs rounded bg-purple-600 text-white hover:bg-purple-500 transition-colors">{{ t('upload.search') }}</button>
-            </div>
-            <!-- Search results -->
-            <div v-if="m.searchResults && m.searchResults.length > 0" class="mt-2 space-y-1 max-h-40 overflow-y-auto">
-              <div
-                v-for="result in m.searchResults"
-                :key="result.id"
-                @click="selectModel(i, result)"
-                class="flex items-center gap-2 p-2 rounded cursor-pointer hover:bg-gray-800 transition-colors text-xs"
-                :class="m.selectedModel?.id === result.id ? 'bg-purple-600/20 border border-purple-600/30' : 'bg-gray-800/50'"
-              >
-                <img v-if="result.modelVersions?.[0]?.images?.[0]?.url" :src="imageProxy.proxyUrl(result.modelVersions[0].images[0].url)" loading="lazy" class="w-8 h-8 rounded object-cover flex-shrink-0" />
-                <div class="min-w-0 flex-1">
-                  <p class="text-white truncate">{{ result.name }}</p>
-                  <p class="text-gray-500">{{ result.type }} · {{ formatSize(result.modelVersions?.[0]?.files?.[0]?.sizeKB) }} · ↓{{ formatNum(result.stats?.downloadCount || 0) }}</p>
-                </div>
-                <span v-if="m.selectedModel?.id === result.id" class="text-green-400">✓</span>
+        <div v-if="detectedModels.length > 0" class="mt-6">
+          <USeparator class="mb-6" />
+          <div class="mb-3 flex items-center justify-between gap-3">
+            <h3 class="text-sm font-semibold text-highlighted">{{ t('upload.detectedModels') }}</h3>
+            <UBadge :label="String(detectedModels.length)" color="neutral" variant="subtle" />
+          </div>
+          <div class="space-y-3">
+            <div v-for="(m, i) in detectedModels" :key="i" class="rounded-xl border border-default bg-elevated/40 p-4">
+              <div class="mb-3 flex min-w-0 items-center gap-2">
+                <UBadge :label="m.modelType" variant="subtle" />
+                <span class="min-w-0 flex-1 truncate text-sm font-medium text-highlighted" :title="m.modelName">{{ m.modelName }}</span>
+                <span class="shrink-0 text-xs text-muted">{{ t('workflows.node') }} #{{ m.nodeID }}</span>
               </div>
+              <UInput v-model="m.searchQuery" type="text" size="lg" icon="i-lucide-search" class="w-full" :placeholder="t('upload.searchPlaceholder').replace('{type}', m.modelType)" @keyup.enter="searchModel(i)">
+                <template #trailing>
+                  <UButton type="button" :label="t('upload.search')" size="xs" :loading="m.searching" @click="searchModel(i)" />
+                </template>
+              </UInput>
+              <div v-if="m.searchResults && m.searchResults.length > 0" class="mt-3 max-h-52 space-y-1 overflow-y-auto pr-1">
+                <button
+                  v-for="result in m.searchResults"
+                  :key="result.id"
+                  type="button"
+                  class="flex w-full items-center gap-3 rounded-lg border p-2 text-left text-xs transition"
+                  :class="m.selectedModel?.id === result.id ? 'border-primary/40 bg-primary/10' : 'border-transparent hover:bg-elevated'"
+                  @click="selectModel(i, result)"
+                >
+                  <img v-if="result.modelVersions?.[0]?.images?.[0]?.url" :src="imageProxy.proxyUrl(result.modelVersions[0].images[0].url)" loading="lazy" class="size-10 shrink-0 rounded-lg object-cover" />
+                  <span v-else class="grid size-10 shrink-0 place-items-center rounded-lg bg-muted"><UIcon name="i-lucide-box" class="size-4 text-dimmed" /></span>
+                  <span class="min-w-0 flex-1">
+                    <span class="block truncate font-medium text-highlighted">{{ result.name }}</span>
+                    <span class="mt-0.5 block truncate text-muted">{{ result.type }} · {{ formatSize(result.modelVersions?.[0]?.files?.[0]?.sizeKB) }} · ↓{{ formatNum(result.stats?.downloadCount || 0) }}</span>
+                  </span>
+                  <UIcon v-if="m.selectedModel?.id === result.id" name="i-lucide-circle-check" class="size-5 shrink-0 text-success" />
+                </button>
+              </div>
+              <p v-if="m.searching" class="mt-3 flex items-center gap-2 text-xs text-muted"><UIcon name="i-lucide-loader-circle" class="size-3.5 animate-spin" />{{ t('upload.searching') }}</p>
             </div>
-            <div v-if="m.searching" class="mt-2 text-xs text-gray-500">{{ t('upload.searching') }}</div>
           </div>
         </div>
-      </div>
+      </UCard>
 
-      <!-- Title -->
-      <div>
-        <label class="block text-sm text-gray-400 mb-1">{{ t('upload.titleLabel') }}</label>
-        <input v-model="title" type="text" required maxlength="256" class="w-full px-4 py-3 rounded-xl bg-gray-900 border border-gray-800 text-white placeholder-gray-500 focus:outline-none focus:border-purple-600 transition-colors" :placeholder="t('upload.titlePlaceholder')" />
-      </div>
-
-      <!-- Description -->
-      <div>
-        <label class="block text-sm text-gray-400 mb-1">{{ t('upload.descLabel') }}</label>
-        <textarea v-model="description" rows="3" maxlength="5000" class="w-full px-4 py-3 rounded-xl bg-gray-900 border border-gray-800 text-white placeholder-gray-500 focus:outline-none focus:border-purple-600 transition-colors resize-none" :placeholder="t('upload.descPlaceholder')"></textarea>
-      </div>
-
-      <!-- Category + Tags -->
-      <div class="grid grid-cols-2 gap-4">
-        <div>
-          <label class="block text-sm text-gray-400 mb-1">{{ t('upload.categoryLabel') }}</label>
-          <input v-model="category" type="text" maxlength="64" class="w-full px-4 py-3 rounded-xl bg-gray-900 border border-gray-800 text-white placeholder-gray-500 focus:outline-none focus:border-purple-600 transition-colors" :placeholder="t('upload.categoryPlaceholder')" />
+      <UCard :ui="{ header: 'p-5 sm:px-6', body: 'p-5 sm:p-6' }">
+        <template #header>
+          <div class="flex items-center gap-3">
+            <span class="grid size-9 place-items-center rounded-xl bg-primary/10 text-primary"><UIcon name="i-lucide-file-pen-line" class="size-4" /></span>
+            <h2 class="font-semibold text-highlighted">{{ t('upload.titleLabel') }}</h2>
+          </div>
+        </template>
+        <div class="space-y-5">
+          <UFormField :label="t('upload.titleLabel')" required>
+            <UInput v-model="title" type="text" required maxlength="256" size="lg" class="w-full" :placeholder="t('upload.titlePlaceholder')" />
+          </UFormField>
+          <UFormField :label="t('upload.descLabel')">
+            <UTextarea v-model="description" :rows="4" maxlength="5000" autoresize class="w-full" :placeholder="t('upload.descPlaceholder')" />
+          </UFormField>
+          <div class="grid gap-5 sm:grid-cols-2">
+            <UFormField :label="t('upload.categoryLabel')">
+              <UInput v-model="category" type="text" maxlength="64" size="lg" class="w-full" :placeholder="t('upload.categoryPlaceholder')" />
+            </UFormField>
+            <UFormField :label="t('upload.tagsLabel')">
+              <UInput v-model="tags" type="text" size="lg" icon="i-lucide-tags" class="w-full" :placeholder="t('upload.tagsPlaceholder')" />
+            </UFormField>
+          </div>
         </div>
-        <div>
-          <label class="block text-sm text-gray-400 mb-1">{{ t('upload.tagsLabel') }}</label>
-          <input v-model="tags" type="text" class="w-full px-4 py-3 rounded-xl bg-gray-900 border border-gray-800 text-white placeholder-gray-500 focus:outline-none focus:border-purple-600 transition-colors" :placeholder="t('upload.tagsPlaceholder')" />
-        </div>
-      </div>
+      </UCard>
 
-      <!-- Cover Image -->
-      <div>
-        <label class="block text-sm text-gray-400 mb-1">{{ t('upload.coverLabel') }}</label>
+      <UCard :ui="{ header: 'p-5 sm:px-6', body: 'p-5 sm:p-6' }">
+        <template #header>
+          <div class="flex items-center gap-3">
+            <span class="grid size-9 place-items-center rounded-xl bg-primary/10 text-primary"><UIcon name="i-lucide-image" class="size-4" /></span>
+            <h2 class="font-semibold text-highlighted">{{ t('upload.coverLabel') }}</h2>
+          </div>
+        </template>
         <div
-          class="border-2 border-dashed rounded-xl p-8 text-center transition-colors cursor-pointer"
-          :class="imgDrag ? 'border-purple-500 bg-purple-600/5' : coverFile ? 'border-green-700 bg-green-900/10' : 'border-gray-700 hover:border-gray-500'"
+          class="group rounded-2xl border-2 border-dashed p-6 text-center transition sm:p-8"
+          :class="imgDrag ? 'border-primary bg-primary/5' : coverFile ? 'border-success/60 bg-success/5' : 'cursor-pointer border-default hover:border-primary/60 hover:bg-elevated/60'"
+          role="button"
+          tabindex="0"
           @dragover.prevent="imgDrag = true"
           @dragleave="imgDrag = false"
           @drop.prevent="handleImgDrop"
-          @click="$refs.imgInputRef?.click()"
+          @click="imgInputRef?.click()"
+          @keydown.enter.prevent="imgInputRef?.click()"
+          @keydown.space.prevent="imgInputRef?.click()"
         >
-          <input ref="imgInputRef" type="file" accept=".jpg,.jpeg,.png,.webp" @change="handleImgFile" class="hidden" />
+          <input ref="imgInputRef" type="file" accept=".jpg,.jpeg,.png,.webp" class="sr-only" @change="handleImgFile" />
           <template v-if="coverPreview">
-            <img :src="coverPreview" class="max-h-32 mx-auto rounded-lg mb-2" />
-            <p class="text-green-400 text-sm">{{ coverFile?.name }}</p>
-            <button type="button" @click.stop="clearCover" class="mt-2 text-xs text-red-400 hover:text-red-300">{{ t('upload.remove') }}</button>
+            <img :src="coverPreview" :alt="coverFile?.name" class="mx-auto mb-3 max-h-56 rounded-xl object-contain shadow-sm" />
+            <p class="truncate text-sm font-medium text-highlighted">{{ coverFile?.name }}</p>
+            <UButton type="button" :label="t('upload.remove')" icon="i-lucide-trash-2" color="error" variant="ghost" size="xs" class="mt-3" @click.stop="clearCover" />
           </template>
           <template v-else>
-            <p class="text-gray-400 text-sm">{{ t('upload.coverHint') }}</p>
-            <p class="text-gray-600 text-xs mt-1">{{ t('upload.coverFormats') }}</p>
+            <span class="mx-auto mb-3 grid size-11 place-items-center rounded-full bg-elevated text-muted transition group-hover:text-primary"><UIcon name="i-lucide-image-up" class="size-5" /></span>
+            <p class="text-sm font-medium text-toned">{{ t('upload.coverHint') }}</p>
+            <p class="mt-1 text-xs text-muted">{{ t('upload.coverFormats') }}</p>
           </template>
         </div>
-      </div>
+      </UCard>
 
-      <div class="flex items-center gap-3">
-        <input v-model="isPublic" type="checkbox" id="public" class="w-4 h-4 rounded accent-purple-600" />
-        <label for="public" class="text-sm text-gray-400">{{ t('upload.publicLabel') }}</label>
-      </div>
-
-      <button type="submit" :disabled="uploading || !jsonFile || !title"
-        class="w-full py-3 rounded-xl bg-purple-600 text-white hover:bg-purple-500 disabled:opacity-50 transition-colors flex items-center justify-center gap-2">
-        <span v-if="uploading" class="inline-block w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
-        {{ uploading ? t('upload.uploading') : t('upload.submit') }}
-      </button>
+      <UCard variant="subtle" :ui="{ body: 'p-5 sm:p-6' }">
+        <div class="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+          <UCheckbox v-model="isPublic" :label="t('upload.publicLabel')" size="lg" />
+          <UButton type="submit" :label="uploading ? t('upload.uploading') : t('upload.submit')" icon="i-lucide-cloud-upload" size="xl" :loading="uploading" :disabled="uploading || !jsonFile || !title" class="w-full justify-center sm:w-auto sm:min-w-48" />
+        </div>
+      </UCard>
     </form>
-  </div>
+  </main>
 </template>
 
 <script setup lang="ts">
@@ -138,7 +161,7 @@ import { useLocale } from '~/composables/useLocale'
 const { t } = useLocale()
 const api = useAPI()
 const imageProxy = useImageProxy()
-const toast = useToast()
+const toast = useAppToast()
 const router = useRouter()
 
 const jsonFile = ref<File | null>(null)
@@ -287,6 +310,7 @@ async function searchModel(idx: number) {
 
 function selectModel(idx: number, model: any) {
   const m = detectedModels.value[idx]
+  if (!m) return
   m.selectedModel = m.selectedModel?.id === model.id ? null : model
 }
 

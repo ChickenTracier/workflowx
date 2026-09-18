@@ -3,7 +3,8 @@ import { cp } from 'node:fs/promises'
 export default defineNuxtConfig({
   compatibilityDate: '2026-06-13',
   devtools: { enabled: true },
-  modules: ['@nuxtjs/tailwindcss'],
+  modules: ['@nuxt/ui'],
+  css: ['~/assets/css/main.css'],
   future: {
     compatibilityVersion: 4,
   },

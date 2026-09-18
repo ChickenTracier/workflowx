@@ -3,7 +3,7 @@ export function useAPI() {
   const base = config.public.apiBase
   const tokenCookie = useCookie('token')
 
-  function authHeaders() {
+  function authHeaders(): Record<string, string> {
     const token = tokenCookie.value
     return token ? { Authorization: `Bearer ${token}` } : {}
   }

@@ -8,21 +8,25 @@
     "build:docs": "vitepress build docs && vitepress build dev",
     "build:all": "npm run build:docs && nuxt build",
     "generate": "nuxt generate",
-    "preview": "nuxt preview"
+    "preview": "nuxt preview",
+    "typecheck": "nuxt typecheck"
   },
   "dependencies": {
+    "@iconify-json/lucide": "^1.2.131",
+    "@nuxt/ui": "^4.11.1",
     "altcha": "^3.1.0",
     "dompurify": "^3.4.15",
     "marked": "^18.0.11",
-    "nuxt": "^3.20.0",
+    "nuxt": "~4.1.0",
     "vue": "^3.5.0",
     "vue-router": "^4.5.0"
   },
   "devDependencies": {
-    "@nuxtjs/tailwindcss": "^6.13.0",
     "@types/node": "^26.1.0",
     "concurrently": "^10.0.3",
-    "tailwindcss": "^3.4.0",
-    "vitepress": "^2.0.0-alpha.17"
+    "tailwindcss": "^4.3.3",
+    "typescript": "~5.9.3",
+    "vitepress": "^2.0.0-alpha.17",
+    "vue-tsc": "^3.3.11"
   }
 }

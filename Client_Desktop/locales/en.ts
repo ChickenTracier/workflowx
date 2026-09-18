@@ -9,6 +9,13 @@ export default {
     register: 'Register',
     search: 'Search...',
   },
+  appearance: {
+    title: 'Appearance',
+    theme: 'Theme',
+    light: 'Light',
+    dark: 'Dark',
+    system: 'System',
+  },
   models: {
     title: 'AI Models',
     browse: 'Browse models from Civitai',
@@ -23,6 +30,7 @@ export default {
     favorite: 'Favorite',
     favorited: 'Favorited',
     preview: 'Preview',
+    imageFailed: 'Image failed to load',
     noDesc: 'No description',
     loading: 'Loading...',
     search: 'Search',

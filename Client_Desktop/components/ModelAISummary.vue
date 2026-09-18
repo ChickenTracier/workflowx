@@ -1,42 +1,59 @@
 <template>
-  <div v-if="loading" class="mt-6 p-6 rounded-xl bg-gray-900 border border-gray-800">
-    <p class="text-sm text-gray-500">{{ t('models.aiSummaryLoading') }}</p>
-  </div>
+  <UCard v-if="loading" class="mt-6">
+    <div class="flex items-center gap-3 text-sm text-muted">
+      <UIcon name="i-lucide-sparkles" class="size-5 animate-pulse text-primary" />
+      <span>{{ t('models.aiSummaryLoading') }}</span>
+    </div>
+  </UCard>
 
-  <div v-else-if="error || empty" class="mt-6 p-6 rounded-xl bg-gray-900 border border-gray-800">
-    <div v-if="originalDescription" class="description-content" v-html="renderedOriginal" />
-    <p v-else class="text-gray-500">{{ t('models.noDesc') }}</p>
-  </div>
+  <UCard v-else-if="error || empty" class="mt-6">
+    <div v-if="originalDescription" class="description-content text-sm leading-relaxed text-default" v-html="renderedOriginal" />
+    <p v-else class="text-sm text-muted">{{ t('models.noDesc') }}</p>
+  </UCard>
 
-  <div v-else class="mt-6 rounded-xl bg-gray-900 border border-gray-800">
-    <div v-if="!showOriginal" class="p-6">
-      <div class="flex items-center justify-between mb-4">
-        <h3 class="text-sm font-semibold text-gray-300">{{ t('models.aiSummary') }}</h3>
-        <span v-if="summary?.status === 'processing'" class="text-xs text-amber-400">
+  <UCard v-else class="mt-6">
+    <template #header>
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="grid size-8 place-items-center rounded-lg bg-primary/10 text-primary">
+            <UIcon name="i-lucide-sparkles" class="size-4" />
+          </span>
+          <h2 class="font-semibold text-highlighted">{{ t('models.aiSummary') }}</h2>
+        </div>
+        <UBadge v-if="summary?.status === 'processing'" color="warning" variant="soft">
           {{ t('models.aiSummaryProcessing') }}
-        </span>
-        <span v-else class="text-xs text-gray-600">{{ t('models.aiGenerated') }}</span>
+        </UBadge>
+        <UBadge v-else color="neutral" variant="soft">{{ t('models.aiGenerated') }}</UBadge>
       </div>
-      <div class="ai-summary-content text-sm text-gray-400 leading-relaxed space-y-3" v-html="renderedSummary" />
-      <button
+    </template>
+
+    <div v-if="!showOriginal">
+      <div class="ai-summary-content text-sm leading-relaxed text-default" v-html="renderedSummary" />
+      <UButton
         v-if="originalDescription"
         @click="showOriginal = true"
-        class="mt-4 text-xs text-purple-400 hover:text-purple-300 transition-colors"
-      >
-        {{ t('models.showOriginal') }}
-      </button>
+        :label="t('models.showOriginal')"
+        icon="i-lucide-file-text"
+        color="neutral"
+        variant="soft"
+        size="sm"
+        class="mt-5"
+      />
     </div>
 
-    <div v-else class="p-6">
-      <div class="description-content text-sm leading-relaxed" v-html="renderedOriginal" />
-      <button
+    <div v-else>
+      <div class="description-content text-sm leading-relaxed text-default" v-html="renderedOriginal" />
+      <UButton
         @click="showOriginal = false"
-        class="mt-4 text-xs text-purple-400 hover:text-purple-300 transition-colors"
-      >
-        {{ t('models.showAISummary') }}
-      </button>
+        :label="t('models.showAISummary')"
+        icon="i-lucide-sparkles"
+        color="neutral"
+        variant="soft"
+        size="sm"
+        class="mt-5"
+      />
     </div>
-  </div>
+  </UCard>
 </template>
 
 <script setup lang="ts">
@@ -125,97 +142,22 @@ watch(() => props.modelId, loadSummary, { immediate: true })
 </script>
 
 <style scoped>
-.description-content :deep(a) {
-  color: #818cf8;
-  text-decoration: underline;
-}
-.description-content :deep(a:hover) {
-  color: #a5b4fc;
-}
-.description-content :deep(pre) {
-  background: #1e1e2e;
-  border: 1px solid #374151;
-  border-radius: 0.5rem;
-  padding: 1rem;
-  overflow-x: auto;
-  white-space: pre-wrap;
-  word-wrap: break-word;
-  font-size: 0.8125rem;
-  line-height: 1.6;
-  margin: 0.75rem 0;
-}
-.description-content :deep(code) {
-  background: #1e1e2e;
-  border: 1px solid #374151;
-  border-radius: 0.25rem;
-  padding: 0.125rem 0.375rem;
-  font-size: 0.8125rem;
-  color: #f472b6;
-}
-.description-content :deep(pre code) {
-  background: none;
-  border: none;
-  padding: 0;
-  color: #d4d4d8;
-}
-.description-content :deep(h1) {
-  font-size: 1.5rem;
-  font-weight: 700;
-  color: #f3f4f6;
-  margin: 1.25rem 0 0.5rem;
-}
-.description-content :deep(h2) {
-  font-size: 1.25rem;
-  font-weight: 600;
-  color: #e5e7eb;
-  margin: 1rem 0 0.5rem;
-}
-.description-content :deep(h3) {
-  font-size: 1.1rem;
-  font-weight: 600;
-  color: #d1d5db;
-  margin: 0.75rem 0 0.5rem;
-}
-.description-content :deep(strong) {
-  font-weight: 700;
-  color: #e5e7eb;
-}
-.description-content :deep(em) {
-  font-style: italic;
-  color: #d1d5db;
-}
-.description-content :deep(ul),
-.description-content :deep(ol) {
-  padding-left: 1.5rem;
-  margin: 0.5rem 0;
-}
-.description-content :deep(li) {
-  margin: 0.25rem 0;
-}
-.description-content {
-  word-wrap: break-word;
-  overflow-wrap: break-word;
-}
-.description-content :deep(img) {
-  max-width: 100%;
-  height: auto;
-}
-.description-content :deep(p),
-.description-content :deep(div) {
-  word-wrap: break-word;
-  overflow-wrap: break-word;
+.description-content,
+.ai-summary-content {
+  overflow-wrap: anywhere;
 }
 
+.description-content :deep(a),
 .ai-summary-content :deep(a) {
-  color: #818cf8;
+  color: var(--ui-primary);
   text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
-.ai-summary-content :deep(a:hover) {
-  color: #a5b4fc;
-}
+
+.description-content :deep(pre),
 .ai-summary-content :deep(pre) {
-  background: #1e1e2e;
-  border: 1px solid #374151;
+  background: var(--ui-bg-muted);
+  border: 1px solid var(--ui-border);
   border-radius: 0.5rem;
   padding: 1rem;
   overflow-x: auto;
@@ -225,51 +167,88 @@ watch(() => props.modelId, loadSummary, { immediate: true })
   line-height: 1.6;
   margin: 0.75rem 0;
 }
+
+.description-content :deep(code),
 .ai-summary-content :deep(code) {
-  background: #1e1e2e;
-  border: 1px solid #374151;
+  background: var(--ui-bg-muted);
+  border: 1px solid var(--ui-border);
   border-radius: 0.25rem;
   padding: 0.125rem 0.375rem;
   font-size: 0.8125rem;
-  color: #f472b6;
+  color: var(--ui-primary);
 }
+
+.description-content :deep(pre code),
 .ai-summary-content :deep(pre code) {
   background: none;
   border: none;
   padding: 0;
-  color: #d4d4d8;
+  color: var(--ui-text);
 }
+
+.description-content :deep(h1),
 .ai-summary-content :deep(h1) {
   font-size: 1.5rem;
   font-weight: 700;
-  color: #f3f4f6;
+  color: var(--ui-text-highlighted);
   margin: 1.25rem 0 0.5rem;
 }
+
+.description-content :deep(h2),
 .ai-summary-content :deep(h2) {
   font-size: 1.25rem;
   font-weight: 600;
-  color: #e5e7eb;
+  color: var(--ui-text-highlighted);
   margin: 1rem 0 0.5rem;
 }
+
+.description-content :deep(h3),
 .ai-summary-content :deep(h3) {
   font-size: 1.1rem;
   font-weight: 600;
-  color: #d1d5db;
+  color: var(--ui-text-highlighted);
   margin: 0.75rem 0 0.5rem;
 }
+
+.description-content :deep(strong),
 .ai-summary-content :deep(strong) {
   font-weight: 700;
-  color: #e5e7eb;
+  color: var(--ui-text-highlighted);
 }
+
+.description-content :deep(em),
 .ai-summary-content :deep(em) {
   font-style: italic;
-  color: #d1d5db;
+  color: var(--ui-text-muted);
 }
+
+.description-content :deep(ul),
+.description-content :deep(ol),
 .ai-summary-content :deep(ul),
 .ai-summary-content :deep(ol) {
   padding-left: 1.5rem;
   margin: 0.5rem 0;
 }
+
+.description-content :deep(ul),
+.ai-summary-content :deep(ul) { list-style: disc; }
+
+.description-content :deep(ol),
+.ai-summary-content :deep(ol) { list-style: decimal; }
+
+.description-content :deep(img),
+.ai-summary-content :deep(img) {
+  max-width: 100%;
+  height: auto;
+  border-radius: 0.5rem;
+}
+
+.description-content :deep(p),
+.description-content :deep(div),
+.ai-summary-content :deep(p),
+.ai-summary-content :deep(div) { overflow-wrap: anywhere; }
+
+.description-content :deep(li),
 .ai-summary-content :deep(li) {
   margin: 0.25rem 0;
 }

@@ -1,74 +1,86 @@
 ﻿<template>
   <div
     :class="zoomed
-      ? 'fixed inset-0 z-[10001] flex items-center justify-center'
-      : 'w-full h-full relative'"
-    :style="zoomed ? '' : 'background:#202020'"
+      ? 'fixed inset-0 z-[10001] flex items-center justify-center p-2 sm:p-6'
+      : 'relative h-full w-full bg-default'"
   >
     <!-- Backdrop -->
     <div
       v-if="zoomed"
-      class="absolute inset-0 bg-black/50 backdrop-blur-sm"
+      class="absolute inset-0 bg-black/60 backdrop-blur-sm"
       @click="zoomed = false"
     />
 
     <!-- Content box -->
     <div
       :class="zoomed
-        ? 'relative bg-gray-900 border border-gray-700 rounded-xl overflow-hidden shadow-2xl'
-        : 'w-full h-full absolute inset-0'"
-      :style="zoomed ? 'width:90vw;height:90vh' : ''"
+        ? 'relative h-full w-full max-w-[96rem] overflow-hidden rounded-2xl border border-default bg-default shadow-2xl'
+        : 'absolute inset-0 h-full w-full overflow-hidden'"
     >
-      <button
+      <UButton
         @click="$emit('close')"
-        :class="[connected ? 'top-10' : 'top-2', 'absolute left-2 z-10 w-7 h-7 flex items-center justify-center rounded-full bg-black/50 text-white/70 hover:bg-white/20 hover:text-white text-sm transition-colors']"
+        icon="i-lucide-x"
+        color="neutral"
+        variant="solid"
+        size="xs"
+        square
+        :class="[connected ? 'top-10' : 'top-2', 'absolute left-2 z-10 opacity-85 shadow-lg']"
         :title="t('workflows.closePreview')"
-      >×</button>
+        :aria-label="t('workflows.closePreview')"
+      />
 
-      <div :class="[connected ? 'top-10' : 'top-2', 'absolute right-2 z-10 flex items-center gap-2']">
+      <div :class="[connected ? 'top-10' : 'top-2', 'absolute right-2 left-11 z-10 flex flex-wrap items-center justify-end gap-2 sm:left-auto']">
         <template v-if="!connected">
-          <select v-model="connectionMode" class="w-20 px-1 py-1 text-xs rounded bg-gray-800 border border-gray-600 text-gray-300 focus:outline-none focus:border-purple-500">
+          <select v-model="connectionMode" class="h-8 rounded-md border border-default bg-default px-2 text-xs text-default shadow-lg outline-none focus:border-primary focus:ring-2 focus:ring-primary/20">
             <option value="direct">{{ t('workflows.directMode') }}</option>
             <option value="proxy">{{ t('workflows.proxyMode') }}</option>
           </select>
-          <input v-model="backendUrl" type="text" :placeholder="connectionMode === 'direct' ? t('workflows.localPlaceholder') : t('workflows.remotePlaceholder')" class="w-44 px-2 py-1 text-xs rounded bg-gray-800 border border-gray-600 text-white placeholder-gray-500 focus:outline-none focus:border-purple-500" @keyup.enter="connect" />
-          <button @click="connect" :disabled="!backendUrl.trim()" class="px-3 py-1 text-xs rounded bg-purple-600 text-white hover:bg-purple-500 disabled:opacity-50 transition-colors whitespace-nowrap">{{ connecting ? '...' : t('workflows.connect') }}</button>
+          <input v-model="backendUrl" type="text" :placeholder="connectionMode === 'direct' ? t('workflows.localPlaceholder') : t('workflows.remotePlaceholder')" class="h-8 min-w-28 flex-1 rounded-md border border-default bg-default px-2 text-xs text-highlighted shadow-lg outline-none placeholder:text-dimmed focus:border-primary focus:ring-2 focus:ring-primary/20 sm:w-44 sm:flex-none" @keyup.enter="connect" />
+          <UButton @click="connect" :disabled="!backendUrl.trim()" :loading="connecting" :label="t('workflows.connect')" size="xs" class="shadow-lg" />
         </template>
         <template v-else>
-          <span class="w-2 h-2 rounded-full bg-green-400 flex-shrink-0" />
-          <span class="text-xs text-gray-400 max-w-[160px] truncate hidden sm:inline">{{ backendUrl }}</span>
-          <span class="text-xs text-gray-500 bg-gray-800 px-1 py-0.5 rounded hidden sm:inline">{{ connectionMode === 'direct' ? t('workflows.directMode') : t('workflows.proxyMode') }}</span>
-          <button @click="disconnect" class="px-2 py-1 text-xs rounded bg-gray-700 text-gray-300 hover:bg-gray-600 transition-colors whitespace-nowrap">{{ t('workflows.disconnect') }}</button>
+          <span class="size-2 shrink-0 rounded-full bg-success ring-4 ring-success/15" />
+          <span class="hidden max-w-40 truncate rounded-md bg-default/90 px-2 py-1 text-xs text-muted shadow sm:inline">{{ backendUrl }}</span>
+          <UBadge color="neutral" variant="solid" class="hidden sm:inline-flex">{{ connectionMode === 'direct' ? t('workflows.directMode') : t('workflows.proxyMode') }}</UBadge>
+          <UButton @click="disconnect" :label="t('workflows.disconnect')" color="neutral" variant="solid" size="xs" class="shadow-lg" />
         </template>
-        <button
+        <UButton
           @click="zoomed = !zoomed"
-          class="w-7 h-7 flex items-center justify-center rounded-full bg-black/50 text-white/70 hover:bg-white/20 hover:text-white text-sm transition-colors"
+          :icon="zoomed ? 'i-lucide-minimize-2' : 'i-lucide-maximize-2'"
+          color="neutral"
+          variant="solid"
+          size="xs"
+          square
+          class="shadow-lg"
           :title="zoomed ? t('workflows.minimize') : t('workflows.enlarge')"
-        >⛶</button>
+          :aria-label="zoomed ? t('workflows.minimize') : t('workflows.enlarge')"
+        />
       </div>
 
-      <div v-if="connError" class="absolute top-12 right-2 z-10 px-3 py-1.5 text-xs rounded bg-red-600/90 text-white max-w-xs">{{ t('workflows.connectFailed') }}</div>
+      <div v-if="connError" class="absolute top-24 right-2 z-10 max-w-xs rounded-lg bg-error px-3 py-2 text-xs text-white shadow-lg sm:top-12">{{ t('workflows.connectFailed') }}</div>
 
-      <iframe v-if="previewUrl" :key="previewKey" :src="previewUrl" class="w-full h-full border-none"></iframe>
+      <iframe v-if="previewUrl" :key="previewKey" :src="previewUrl" :title="t('workflows.previewGraph')" class="h-full w-full border-0"></iframe>
     </div>
 
     <!-- Direct Warning Popup -->
     <div
       v-if="showDirectPopup"
-      class="fixed inset-0 z-[10002] flex items-center justify-center bg-black/40 backdrop-blur-sm"
+      class="fixed inset-0 z-[10002] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
       @click.self="showDirectPopup = false"
     >
-      <div class="bg-gray-900 border border-gray-700 rounded-xl p-6 max-w-sm mx-4 shadow-2xl">
-        <div class="flex items-start justify-between mb-4">
-          <span class="text-amber-400 text-lg">⚠</span>
-          <button @click="showDirectPopup = false" class="text-gray-500 hover:text-white text-lg leading-none">×</button>
+      <UCard class="w-full max-w-sm shadow-2xl">
+        <div class="mb-4 flex items-start justify-between gap-4">
+          <span class="grid size-10 place-items-center rounded-full bg-warning/10 text-warning">
+            <UIcon name="i-lucide-triangle-alert" class="size-5" />
+          </span>
+          <UButton @click="showDirectPopup = false" icon="i-lucide-x" color="neutral" variant="ghost" size="xs" square :aria-label="t('workflows.cancel')" />
         </div>
-        <p class="text-sm text-gray-300 mb-6">{{ popupMessage }}</p>
-        <div class="flex justify-end gap-3">
-          <button @click="showDirectPopup = false" class="px-4 py-2 text-xs rounded-lg bg-gray-700 text-gray-300 hover:bg-gray-600 transition-colors">{{ t('workflows.cancel') }}</button>
-          <button @click="confirmConnect" class="px-4 py-2 text-xs rounded-lg bg-purple-600 text-white hover:bg-purple-500 transition-colors">{{ t('workflows.ok') }}</button>
+        <p class="mb-6 text-sm leading-relaxed text-default">{{ popupMessage }}</p>
+        <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <UButton @click="showDirectPopup = false" :label="t('workflows.cancel')" color="neutral" variant="soft" class="justify-center" />
+          <UButton @click="confirmConnect" :label="t('workflows.ok')" class="justify-center" />
         </div>
-      </div>
+      </UCard>
     </div>
   </div>
 </template>
@@ -99,7 +111,7 @@ function toBase64(str: string): string {
   const bytes = encoder.encode(str)
   let binary = ''
   for (let i = 0; i < bytes.length; i++) {
-    binary += String.fromCharCode(bytes[i])
+    binary += String.fromCharCode(bytes[i]!)
   }
   return btoa(binary)
 }

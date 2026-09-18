@@ -1,40 +1,41 @@
 <template>
-  <div>
-    <div v-if="loading" class="text-center py-20">
-      <div class="inline-block w-8 h-8 border-2 border-purple-600 border-t-transparent rounded-full animate-spin"></div>
+  <div class="pb-8">
+    <div v-if="loading" class="grid min-h-[50vh] place-items-center">
+      <UIcon name="i-lucide-loader-circle" class="size-8 animate-spin text-primary" />
     </div>
 
-    <div v-else-if="error" class="text-center py-20">
-      <NuxtLink to="/" class="mt-4 inline-block text-sm text-purple-400 hover:text-purple-300">{{ t('models.back') }}</NuxtLink>
+    <div v-else-if="error" class="grid min-h-[50vh] place-items-center">
+      <UButton to="/" :label="t('models.back')" icon="i-lucide-arrow-left" color="neutral" variant="soft" />
     </div>
 
     <template v-else-if="model">
-      <NuxtLink to="/" class="inline-flex items-center gap-1 text-sm text-gray-400 hover:text-white mb-6 transition-colors">
-        ← {{ t('models.back') }}
-      </NuxtLink>
+      <UButton to="/" :label="t('models.back')" icon="i-lucide-arrow-left" color="neutral" variant="ghost" class="mb-5 -ml-2" />
 
-      <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        <div class="lg:col-span-2 space-y-6">
-          <div class="aspect-video bg-gray-900 rounded-xl overflow-hidden border border-gray-800">
+      <div class="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)] lg:gap-8">
+        <div class="min-w-0 space-y-4 sm:space-y-6">
+          <div class="aspect-video overflow-hidden rounded-2xl border border-default bg-muted shadow-sm">
             <img
               v-if="currentImage"
               :src="imageProxy.proxyUrl(currentImage.url)"
               :alt="model.name"
               loading="lazy"
-              class="w-full h-full object-contain"
+              class="h-full w-full object-contain"
             />
-            <div v-else class="flex items-center justify-center h-full text-gray-600 text-6xl">🎨</div>
+            <div v-else class="grid h-full place-items-center text-dimmed">
+              <UIcon name="i-lucide-image" class="size-14" />
+            </div>
           </div>
 
-          <div v-if="images.length > 1" class="flex gap-2 overflow-x-auto pb-2">
+          <div v-if="images.length > 1" class="flex snap-x gap-2 overflow-x-auto pb-2">
             <button
               v-for="(img, i) in images"
               :key="i"
               @click="currentImage = img"
-              class="flex-shrink-0 w-20 h-14 rounded-lg overflow-hidden border-2 transition-colors"
-              :class="currentImage?.url === img.url ? 'border-purple-500' : 'border-gray-800 hover:border-gray-600'"
+              :aria-label="`${model.name} ${Number(i) + 1}`"
+              class="h-16 w-24 shrink-0 snap-start overflow-hidden rounded-xl border-2 bg-muted transition sm:h-18 sm:w-28"
+              :class="currentImage?.url === img.url ? 'border-primary ring-2 ring-primary/15' : 'border-default hover:border-accented'"
             >
-              <img :src="imageProxy.proxyUrl(img.url)" loading="lazy" class="w-full h-full object-cover" />
+              <img :src="imageProxy.proxyUrl(img.url)" :alt="`${model.name} ${Number(i) + 1}`" loading="lazy" class="h-full w-full object-cover" />
             </button>
           </div>
 
@@ -47,62 +48,69 @@
           </ClientOnly>
         </div>
 
-        <div class="space-y-6">
-          <div>
-            <div class="flex items-center gap-2 mb-2">
-              <span class="px-2 py-0.5 text-xs rounded-full bg-purple-600/20 text-purple-400 border border-purple-600/30">
-                {{ model.type || t('models.unknown') }}
-              </span>
-              <span v-if="baseModel" class="px-2 py-0.5 text-xs rounded-full bg-gray-800 text-gray-400">
-                {{ baseModel }}
-              </span>
+        <aside class="space-y-5 lg:sticky lg:top-24 lg:self-start">
+          <UCard>
+            <div class="flex flex-wrap items-center gap-2">
+              <UBadge color="primary" variant="subtle">{{ model.type || t('models.unknown') }}</UBadge>
+              <UBadge v-if="baseModel" color="neutral" variant="soft">{{ baseModel }}</UBadge>
             </div>
-            <h1 class="text-2xl font-bold text-white">{{ model.name }}</h1>
-            <button
+            <h1 class="mt-3 break-words text-2xl font-semibold tracking-tight text-highlighted sm:text-3xl">{{ model.name }}</h1>
+            <UButton
               v-if="token"
               @click="toggleModelStar"
               :disabled="starLoading"
-              class="mt-2 px-3 py-1.5 text-xs rounded-lg border transition-colors"
-              :class="isStarred ? 'bg-amber-600/20 text-amber-400 border-amber-600/30' : 'bg-gray-800 text-gray-400 hover:text-white border-gray-700'"
+              :loading="starLoading"
+              :color="isStarred ? 'warning' : 'neutral'"
+              :variant="isStarred ? 'soft' : 'outline'"
+              icon="i-lucide-star"
+              size="sm"
+              class="mt-4"
             >
-              {{ isStarred ? `★ ${t('models.favorited')}` : `☆ ${t('models.favorite')}` }}
-            </button>
-          </div>
+              {{ isStarred ? t('models.favorited') : t('models.favorite') }}
+            </UButton>
+          </UCard>
 
-          <div>
-            <h3 class="text-sm font-semibold text-gray-300 mb-3">{{ t('models.files') }} ({{ files.length }})</h3>
-            <div class="space-y-2">
+          <UCard>
+            <template #header>
+              <div class="flex items-center justify-between gap-3">
+                <h2 class="font-semibold text-highlighted">{{ t('models.files') }}</h2>
+                <UBadge color="neutral" variant="soft">{{ files.length }}</UBadge>
+              </div>
+            </template>
+            <div class="divide-y divide-default">
               <div
                 v-for="(f, i) in files"
                 :key="i"
-                class="flex items-center justify-between p-3 rounded-lg bg-gray-900 border border-gray-800"
+                class="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
               >
                 <div class="min-w-0 flex-1">
-                  <p class="text-sm text-white truncate" :title="f.name">{{ f.name }}</p>
-                  <p class="text-xs text-gray-500 mt-0.5">
-                    {{ formatSize(f.sizeKB) }}  ·  {{ f.type || t('models.unknown') }}
+                  <p class="truncate text-sm font-medium text-highlighted" :title="f.name">{{ f.name }}</p>
+                  <p class="mt-1 text-xs text-muted">
+                    {{ formatSize(f.sizeKB) }} · {{ f.type || t('models.unknown') }}
                   </p>
                 </div>
-                <button
+                <UButton
                   v-if="token"
                   :disabled="downloading === f.id"
+                  :loading="downloading === f.id"
                   @click="downloadFile(f)"
-                  class="flex-shrink-0 ml-3 px-3 py-1.5 text-xs rounded-lg bg-purple-600 text-white hover:bg-purple-500 transition-colors disabled:opacity-50"
-                >
-                  {{ downloading === f.id ? '...' : t('models.download') }}
-                </button>
+                  :label="t('models.download')"
+                  icon="i-lucide-download"
+                  size="xs"
+                  class="shrink-0"
+                />
                 <NuxtLink
                   v-else
                   :to="`/login?redirect=/models/${model?.id}`"
-                  class="download-btn flex-shrink-0 ml-3 px-3 py-1.5 text-xs rounded-lg bg-purple-600/30 text-purple-300 hover:bg-purple-600 hover:text-white transition-all relative text-center"
+                  class="download-btn group relative ml-2 shrink-0 rounded-md bg-primary px-3 py-1.5 text-center text-xs font-medium text-white transition hover:bg-primary/90"
                 >
                   <span class="label-dl">{{ t('models.download') }}</span>
                   <span class="label-login">{{ t('models.loginToDownload') }}</span>
                 </NuxtLink>
               </div>
             </div>
-          </div>
-        </div>
+          </UCard>
+        </aside>
       </div>
     </template>
   </div>
@@ -116,7 +124,7 @@ const api = useAPI()
 const token = useCookie('token')
 const imageProxy = useImageProxy()
 const { t } = useLocale()
-const toast = useToast()
+const toast = useAppToast()
 
 const model = ref<any>(null)
 const currentImage = ref<any>(null)

@@ -12,7 +12,7 @@ export function useImageProxy() {
       const path = u.slice('https://image.civitai.com/'.length)
       const parts = path.split('/')
       if (parts.length >= 3) {
-        const filename = parts[parts.length - 1]
+        const filename = parts.at(-1)!
         const fileid = parseInt(filename, 10)
         if (!isNaN(fileid)) {
           const imgUUID = parts.slice(0, -2).join('/')

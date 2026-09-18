@@ -77,13 +77,18 @@ func (r *ModelSummaryRepo) Upsert(summary *model.ModelSummary) error {
 		}
 		return err
 	}
-	return r.db.Model(&existing).Updates(map[string]interface{}{
+	if err := r.db.Model(&existing).Updates(map[string]interface{}{
 		"summary_text":    summary.SummaryText,
 		"summary_text_en": summary.SummaryTextEn,
 		"persona_id":      summary.PersonaID,
+		"status":          summary.Status,
 		"summarized_by":   summary.SummarizedBy,
 		"summarized_at":   gorm.Expr("CURRENT_TIMESTAMP"),
-	}).Error
+	}).Error; err != nil {
+		return err
+	}
+	summary.ID = existing.ID
+	return nil
 }
 
 func (r *ModelSummaryRepo) UpdateStatus(id uint, status, zh, en string) error {

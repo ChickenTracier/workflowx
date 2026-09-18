@@ -192,6 +192,16 @@ func (s *AstrbotService) doPostReadSSE(path string, payload any) ([]byte, error)
 	if err != nil {
 		return nil, err
 	}
+	if trimmed := bytes.TrimSpace(body); json.Valid(trimmed) {
+		var apiResp struct {
+			Message string `json:"message"`
+		}
+		_ = json.Unmarshal(trimmed, &apiResp)
+		if apiResp.Message == "" {
+			apiResp.Message = string(trimmed)
+		}
+		return nil, fmt.Errorf("astrbot api error: %s", apiResp.Message)
+	}
 	return body, nil
 }
 

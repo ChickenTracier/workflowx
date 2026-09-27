@@ -89,16 +89,26 @@
                     {{ formatSize(f.sizeKB) }} · {{ f.type || t('models.unknown') }}
                   </p>
                 </div>
-                <UButton
-                  v-if="token"
-                  :disabled="downloading === f.id"
-                  :loading="downloading === f.id"
-                  @click="downloadFile(f)"
-                  :label="t('models.download')"
-                  icon="i-lucide-download"
-                  size="xs"
-                  class="shrink-0"
-                />
+                <div v-if="token" class="flex shrink-0 flex-col gap-1.5">
+                  <UButton
+                    :disabled="directDownloading === f.id"
+                    :loading="directDownloading === f.id"
+                    @click="downloadToComfy(f)"
+                    :label="t('models.downloadToComfy')"
+                    icon="i-lucide-monitor-down"
+                    size="xs"
+                  />
+                  <UButton
+                    :disabled="downloading === f.id"
+                    :loading="downloading === f.id"
+                    @click="downloadFile(f)"
+                    :label="t('models.browserDownload')"
+                    icon="i-lucide-download"
+                    color="neutral"
+                    variant="soft"
+                    size="xs"
+                  />
+                </div>
                 <NuxtLink
                   v-else
                   :to="`/login?redirect=/models/${model?.id}`"
@@ -125,12 +135,14 @@ const token = useCookie('token')
 const imageProxy = useImageProxy()
 const { t } = useLocale()
 const toast = useAppToast()
+const comfyDownloads = useComfyDownloads()
 
 const model = ref<any>(null)
 const currentImage = ref<any>(null)
 const loading = ref(true)
 const error = ref('')
 const downloading = ref(0)
+const directDownloading = ref(0)
 const isStarred = ref(false)
 const starLoading = ref(false)
 
@@ -139,20 +151,46 @@ const images = computed(() => {
 })
 
 const files = computed(() => {
-  return model.value?.modelVersions?.[0]?.files || []
+  return version.value?.files || []
 })
+
+const version = computed(() => model.value?.modelVersions?.[0])
 
 const baseModel = computed(() => {
-  return model.value?.modelVersions?.[0]?.baseModel || ''
+  return version.value?.baseModel || ''
 })
 
+async function downloadToComfy(file: any) {
+  if (!model.value?.id || !version.value?.id || !file.id) return
+  directDownloading.value = file.id
+  try {
+    await comfyDownloads.enqueueManifest({
+      model_id: Number(model.value.id),
+      version_id: Number(version.value.id),
+      file_id: Number(file.id),
+      model_type: model.value.type,
+      filename: file.name,
+    })
+    toast.success(t('downloads.queued'))
+  } catch (e: any) {
+    toast.error(e.message || t('errors.downloadFailed'))
+  } finally {
+    directDownloading.value = 0
+  }
+}
+
 async function downloadFile(file: any) {
-  if (!file.downloadUrl) return
+  if (!model.value?.id || !version.value?.id || !file.id) return
   downloading.value = file.id
   try {
-    const res = await api.downloadByURL(file.downloadUrl)
-    if (res.code === 0 && res.data?.url) {
-      window.open(res.data.url, '_blank')
+    const res = await api.getDownloadManifest({
+      model_id: Number(model.value.id),
+      version_id: Number(version.value.id),
+      file_id: Number(file.id),
+    })
+    const url = res.data?.url ?? res.data?.download_url
+    if (res.code === 0 && url) {
+      window.open(url, '_blank', 'noopener,noreferrer')
     }
   } catch (e: any) {
     toast.error(e.message || t('errors.downloadFailed'))

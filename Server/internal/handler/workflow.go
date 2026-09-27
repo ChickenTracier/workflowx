@@ -48,6 +48,10 @@ func (h *WorkflowHandler) Create(c *gin.Context) {
 	w, err := h.workflowService.Create(userID, req.Title, req.Description, req.WorkflowJSON,
 		req.CoverURL, req.Category, req.Tags, req.IsPublic, req.ModelRefs)
 	if err != nil {
+		if errors.Is(err, service.ErrInvalidCivitaiArtifact) {
+			app.Error(c, http.StatusBadRequest, errcode.ErrorParamInvalid, err.Error())
+			return
+		}
 		app.Error(c, http.StatusInternalServerError, errcode.ErrorInternal)
 		return
 	}

@@ -96,7 +96,7 @@ func (s *CacheService) IndexSearchResults(items []CivitaiModel) {
 	for _, item := range items {
 		var imgURL string
 		fileCount := 0
-		versionID := 0
+		var versionID int64
 		if len(item.Versions) > 0 {
 			versionID = item.Versions[0].ID
 			fileCount = len(item.Versions[0].Files)

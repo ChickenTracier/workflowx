@@ -280,6 +280,12 @@ Swagger UI: `http://localhost:8080/swagger/index.html`
       "node_id": "string",
       "civitai_model_id": 123,
       "civitai_version_id": 456,
+	  "civitai_file_id": 789,
+	  "file_name": "model.safetensors",
+	  "workflow_model_path": "models/loras/model.safetensors",
+	  "folder_key": "loras",
+	  "sha256": "64-character hex SHA256",
+	  "expected_size_bytes": 123456,
       "download_url": "string",
       "preview_url": "string"
     }
@@ -386,15 +392,18 @@ Civitai 模型版本详情
 
 ---
 
-### `GET /api/v1/models/download-url?url=<encoded_url>` 🔒
-解析 Civitai 文件下载链接。接受文件级别的 `downloadUrl`（如含 `?type=VAE&format=SafeTensor`）。
+### `POST /api/v1/models/download-manifest` 🔒
+按精确的模型、版本和文件 ID 验证 Civitai 工件，并返回安装元数据及解析后的签名下载地址。
 
-服务端用自身 API Key 请求 Civitai 下载接口，获取最终 CDN URL 后返回。
+```json
+{
+  "model_id": 123,
+  "version_id": 456,
+  "file_id": 789
+}
+```
 
-| Query | 类型 | 说明 |
-|-------|------|------|
-| url | string | Civitai 文件 downloadUrl（必填，需 URL 编码） |
-| type | string | `json`（默认，返回 JSON）或 `redirect`（302 跳转） |
+响应 `data` 包含 `model_id`、`version_id`、`file_id`、`original_name`、`install_name`、`size_bytes`、`sha256`、`folder_key`、`download_url`，签名地址可解析时还包含 `expires_at`。
 
 ---
 
@@ -546,6 +555,12 @@ Query 参数:
       "id": 1,
       "civitai_model_id": 123,
       "civitai_version_id": 456,
+	  "civitai_file_id": 789,
+	  "file_name": "model.safetensors",
+	  "workflow_model_path": "models/loras/model.safetensors",
+	  "folder_key": "loras",
+	  "sha256": "...",
+	  "expected_size_bytes": 123456,
       "model_name": "Animagine XL 4.0",
       "model_type": "Checkpoint",
       "download_url": "https://civitai.com/models/123",
@@ -568,4 +583,3 @@ Query 参数:
   "created_at": "2026-01-01T00:00:00Z"
 }
 ```
-

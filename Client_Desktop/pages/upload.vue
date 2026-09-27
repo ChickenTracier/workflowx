@@ -82,6 +82,22 @@
                 </button>
               </div>
               <p v-if="m.searching" class="mt-3 flex items-center gap-2 text-xs text-muted"><UIcon name="i-lucide-loader-circle" class="size-3.5 animate-spin" />{{ t('upload.searching') }}</p>
+              <div v-if="m.selectedModel" class="mt-3 grid gap-3 sm:grid-cols-2">
+                <label class="text-xs font-medium text-muted">
+                  {{ t('upload.versionLabel') }}
+                  <select :value="m.selectedVersion?.id || ''" required class="mt-1 h-9 w-full rounded-md border border-default bg-default px-2 text-sm text-highlighted" @change="selectVersion(i, ($event.target as HTMLSelectElement).value)">
+                    <option value="" disabled>{{ t('upload.selectVersion') }}</option>
+                    <option v-for="version in m.selectedModel.modelVersions || []" :key="version.id" :value="version.id">{{ version.name }}</option>
+                  </select>
+                </label>
+                <label class="text-xs font-medium text-muted">
+                  {{ t('upload.fileLabel') }}
+                  <select :value="m.selectedFile?.id || ''" :disabled="!m.selectedVersion" required class="mt-1 h-9 w-full rounded-md border border-default bg-default px-2 text-sm text-highlighted disabled:opacity-50" @change="selectFile(i, ($event.target as HTMLSelectElement).value)">
+                    <option value="" disabled>{{ t('upload.selectFile') }}</option>
+                    <option v-for="file in m.selectedVersion?.files || []" :key="file.id" :value="file.id">{{ file.name }} · {{ formatSize(file.sizeKB) }}</option>
+                  </select>
+                </label>
+              </div>
             </div>
           </div>
         </div>
@@ -191,6 +207,8 @@ interface DetectedModel {
   searching: boolean
   searchResults: any[]
   selectedModel: any
+  selectedVersion: any
+  selectedFile: any
 }
 const detectedModels = ref<DetectedModel[]>([])
 
@@ -235,16 +253,17 @@ function parseJsonModels(json: string): DetectedModel[] {
       if (n.inputs?.[key]) { modelName = String(n.inputs[key]) }
       else if (n.widgets_values?.length > 0) {
         modelName = String(n.widgets_values[0])
-        if (modelName.toLowerCase().endsWith('.safetensors')) modelName = modelName.slice(0, -'.safetensors'.length)
       }
       if (!modelName || modelName === 'none') continue
 
       models.push({
-        nodeID, modelName, modelType, nodeType,
-        searchQuery: modelName,
+        nodeID: String(n.id ?? nodeID), modelName, modelType, nodeType,
+        searchQuery: modelName.replace(/\.[^.]+$/, ''),
         searching: false,
         searchResults: [],
         selectedModel: null,
+        selectedVersion: null,
+        selectedFile: null,
       })
     }
     return models
@@ -308,10 +327,36 @@ async function searchModel(idx: number) {
   finally { m.searching = false }
 }
 
-function selectModel(idx: number, model: any) {
+async function selectModel(idx: number, model: any) {
   const m = detectedModels.value[idx]
   if (!m) return
-  m.selectedModel = m.selectedModel?.id === model.id ? null : model
+  if (m.selectedModel?.id === model.id) {
+    m.selectedModel = null
+    m.selectedVersion = null
+    m.selectedFile = null
+    return
+  }
+  try {
+    const response = await api.getModel(Number(model.id))
+    m.selectedModel = response.code === 0 ? response.data : model
+  } catch {
+    m.selectedModel = model
+  }
+  m.selectedVersion = null
+  m.selectedFile = null
+}
+
+function selectVersion(idx: number, id: string) {
+  const m = detectedModels.value[idx]
+  if (!m) return
+  m.selectedVersion = m.selectedModel?.modelVersions?.find((version: any) => String(version.id) === id) || null
+  m.selectedFile = null
+}
+
+function selectFile(idx: number, id: string) {
+  const m = detectedModels.value[idx]
+  if (!m) return
+  m.selectedFile = m.selectedVersion?.files?.find((file: any) => String(file.id) === id) || null
 }
 
 function formatSize(kb: number) {
@@ -350,15 +395,20 @@ async function handleSubmit() {
       tags: tags.value,
       is_public: isPublic.value,
       model_refs: detectedModels.value
-        .filter(m => m.selectedModel)
+        .filter(m => m.selectedModel && m.selectedVersion && m.selectedFile)
         .map(m => ({
           model_name: m.modelName,
           model_type: m.modelType,
           node_id: m.nodeID,
           civitai_model_id: m.selectedModel.id,
-          civitai_version_id: m.selectedModel.modelVersions?.[0]?.id || 0,
+          civitai_version_id: m.selectedVersion.id,
+          civitai_file_id: m.selectedFile.id,
+          file_name: m.selectedFile.name,
+          workflow_model_path: m.modelName,
+          sha256: m.selectedFile.hashes?.SHA256 || '',
+          expected_size_bytes: Math.round(Number(m.selectedFile.sizeKB) * 1024),
           download_url: `https://civitai.com/models/${m.selectedModel.id}`,
-          preview_url: m.selectedModel.modelVersions?.[0]?.images?.[0]?.url || '',
+          preview_url: m.selectedVersion.images?.[0]?.url || '',
         })),
     })
 

@@ -35,6 +35,8 @@
             <WorkflowPreview
               v-if="showPreview"
               :workflow-json="workflow.workflow_json"
+              :workflow-id="workflow.id"
+              :model-refs="workflow.model_refs"
               @close="showPreview = false"
             />
           </div>

@@ -42,6 +42,16 @@
           <span class="size-2 shrink-0 rounded-full bg-success ring-4 ring-success/15" />
           <span class="hidden max-w-40 truncate rounded-md bg-default/90 px-2 py-1 text-xs text-muted shadow sm:inline">{{ backendUrl }}</span>
           <UBadge color="neutral" variant="solid" class="hidden sm:inline-flex">{{ connectionMode === 'direct' ? t('workflows.directMode') : t('workflows.proxyMode') }}</UBadge>
+          <UButton
+            v-if="connectionMode === 'direct'"
+            @click="missingModels.length ? downloadMissingModels() : checkModels()"
+            :label="missingModels.length ? t('workflows.downloadMissingModels').replace('{count}', String(missingModels.length)) : t('workflows.checkModels')"
+            icon="i-lucide-package-search"
+            :loading="checkingModels || queueingModels"
+            :disabled="!bridgeReady || (missingModels.length > 0 && !comfy.downloaderAvailable.value)"
+            size="xs"
+            class="shadow-lg"
+          />
           <UButton @click="disconnect" :label="t('workflows.disconnect')" color="neutral" variant="solid" size="xs" class="shadow-lg" />
         </template>
         <UButton
@@ -59,7 +69,7 @@
 
       <div v-if="connError" class="absolute top-24 right-2 z-10 max-w-xs rounded-lg bg-error px-3 py-2 text-xs text-white shadow-lg sm:top-12">{{ t('workflows.connectFailed') }}</div>
 
-      <iframe v-if="previewUrl" :key="previewKey" :src="previewUrl" :title="t('workflows.previewGraph')" class="h-full w-full border-0"></iframe>
+      <iframe ref="previewFrame" v-if="previewUrl" :key="previewKey" :src="previewUrl" :title="t('workflows.previewGraph')" class="h-full w-full border-0"></iframe>
     </div>
 
     <!-- Direct Warning Popup -->
@@ -90,17 +100,42 @@ import { useLocale } from '~/composables/useLocale'
 
 const { t } = useLocale()
 
-const props = defineProps<{ workflowJson: string }>()
+interface WorkflowModelRef {
+  civitai_model_id: number
+  civitai_version_id: number
+  civitai_file_id: number
+  file_name?: string
+  workflow_model_path?: string
+  folder_key?: string
+  model_name?: string
+  node_id?: string
+}
+
+interface MissingModel {
+  nodeId: string | number
+  widgetName: string
+  name: string
+  directory?: string
+  ref: WorkflowModelRef
+}
+
+const props = defineProps<{ workflowJson: string; workflowId: number; modelRefs?: WorkflowModelRef[] }>()
 defineEmits<{ close: [] }>()
 
 const zoomed = ref(false)
-const backendUrl = ref('')
-const connectionMode = ref<'proxy' | 'direct'>('direct')
-const connected = ref(false)
-const connecting = ref(false)
-const connError = ref(false)
+const comfy = useComfyConnection()
+const { backendUrl, connectionMode, connected, connecting } = comfy
+const connError = computed(() => Boolean(comfy.connectionError.value))
 const previewKey = ref(0)
 const showDirectPopup = ref(false)
+const previewFrame = ref<HTMLIFrameElement | null>(null)
+const bridgeReady = ref(false)
+const checkingModels = ref(false)
+const queueingModels = ref(false)
+const missingModels = ref<MissingModel[]>([])
+const downloads = useComfyDownloads()
+const api = useAPI()
+const toast = useAppToast()
 const popupKind = ref<'proxyWarning' | 'directWarning' | ''>('')
 const popupMessage = computed(() => popupKind.value ? t(`workflows.${popupKind.value}`) : '')
 
@@ -129,9 +164,137 @@ const previewUrl = computed(() => {
   return url
 })
 
+function normalizedPath(value: string) {
+  return value.replace(/\\/g, '/').replace(/^\.\//, '').toLowerCase()
+}
+
+function findModelRef(candidate: Omit<MissingModel, 'ref'>) {
+  const name = normalizedPath(candidate.name)
+  const refs = (props.modelRefs || []).filter(ref =>
+    ref.civitai_model_id > 0 && ref.civitai_version_id > 0
+      && (!ref.node_id || String(ref.node_id) === String(candidate.nodeId)))
+  const exact = refs.filter(ref => normalizedPath(ref.workflow_model_path || '') === name)
+  if (exact.length === 1) return exact[0]
+  const basename = name.split('/').pop()
+  const legacy = refs.filter(ref => [ref.file_name, ref.model_name]
+    .some(value => value && normalizedPath(value).split('/').pop() === basename))
+  if (legacy.length === 1) return legacy[0]
+  return refs.length === 1 ? refs[0] : undefined
+}
+
+async function resolveLegacyFile(model: MissingModel) {
+  if (model.ref.civitai_file_id > 0) return model
+  const response = await api.getModelVersion(model.ref.civitai_version_id)
+  const files = Array.isArray(response.data?.files) ? response.data.files : []
+  const basename = normalizedPath(model.name).split('/').pop()
+  const exact = files.filter((file: any) => normalizedPath(file.name || '').split('/').pop() === basename)
+  let file = exact.length === 1 ? exact[0] : undefined
+  if (!file && files.length) {
+    const choices = files.map((item: any) => `${item.id}: ${item.name}`).join('\n')
+    const selected = window.prompt(`${t('workflows.selectLegacyFile')}\n\n${choices}`)
+    file = files.find((item: any) => String(item.id) === selected?.trim())
+  }
+  return file ? { ...model, ref: { ...model.ref, civitai_file_id: Number(file.id), file_name: file.name } } : undefined
+}
+
+function bridgeRequest(action: 'refreshMissingModels' | 'applyInstalledModel', payload?: Record<string, unknown>) {
+  return new Promise<any>((resolve, reject) => {
+    const target = previewFrame.value?.contentWindow
+    if (!target) return reject(new Error('Preview is unavailable'))
+    const requestId = crypto.randomUUID()
+    const timeout = window.setTimeout(() => {
+      window.removeEventListener('message', receive)
+      reject(new Error('Preview request timed out'))
+    }, 10000)
+    function receive(event: MessageEvent) {
+      if (event.source !== target || event.origin !== new URL(previewUrl.value, window.location.href).origin
+        || event.data?.type !== 'workflow-preview/response' || event.data.requestId !== requestId) return
+      window.clearTimeout(timeout)
+      window.removeEventListener('message', receive)
+      event.data.ok ? resolve(event.data.result) : reject(new Error(event.data.error || 'Preview request failed'))
+    }
+    window.addEventListener('message', receive)
+    target.postMessage({ type: 'workflow-preview/request', requestId, action, ...(payload ? { payload } : {}) }, new URL(previewUrl.value, window.location.href).origin)
+  })
+}
+
+async function checkModels() {
+  checkingModels.value = true
+  try {
+    const result = await bridgeRequest('refreshMissingModels')
+    const candidates = Array.isArray(result?.candidates) ? result.candidates : []
+    const matched = candidates
+      .filter((candidate: any) => candidate?.isMissing !== false && candidate.nodeId != null && candidate.widgetName && candidate.name)
+      .map((candidate: any) => ({
+        nodeId: candidate.nodeId,
+        widgetName: candidate.widgetName,
+        name: candidate.name,
+        directory: candidate.directory,
+        ref: findModelRef(candidate),
+      }))
+      .filter((candidate: any): candidate is MissingModel => Boolean(candidate.ref))
+    missingModels.value = (await Promise.all(matched.map(resolveLegacyFile))).filter(Boolean) as MissingModel[]
+    toast.success(missingModels.value.length
+      ? t('workflows.missingModelsFound').replace('{count}', String(missingModels.value.length))
+      : t('workflows.noMissingModels'))
+  } catch (error: any) {
+    toast.error(error.message || t('errors.loadFailed'))
+  } finally {
+    checkingModels.value = false
+  }
+}
+
+async function downloadMissingModels() {
+  queueingModels.value = true
+  try {
+    const artifacts = new Map<string, MissingModel[]>()
+    for (const model of missingModels.value) {
+      const key = `${model.ref.civitai_model_id}:${model.ref.civitai_version_id}:${model.ref.civitai_file_id}`
+      artifacts.set(key, [...(artifacts.get(key) || []), model])
+    }
+    await Promise.all([...artifacts.values()].map(models => {
+      const first = models[0]!
+      return downloads.enqueueManifest({
+        model_id: first.ref.civitai_model_id,
+        version_id: first.ref.civitai_version_id,
+        file_id: first.ref.civitai_file_id,
+        filename: first.ref.file_name,
+        folder_key: first.directory || first.ref.folder_key,
+        context_id: `workflow:${props.workflowId}`,
+        bindings: models.map(model => ({ nodeId: model.nodeId, widgetName: model.widgetName, directory: model.directory })),
+      })
+    }))
+    toast.success(t('downloads.queued'))
+    missingModels.value = []
+  } catch (error: any) {
+    toast.error(error.message || t('errors.downloadFailed'))
+  } finally {
+    queueingModels.value = false
+  }
+}
+
+function receiveReady(event: MessageEvent) {
+  if (event.source === previewFrame.value?.contentWindow
+    && event.origin === new URL(previewUrl.value, window.location.href).origin
+    && event.data?.type === 'workflow-preview/ready') bridgeReady.value = true
+}
+
+let stopCompleted: (() => void) | undefined
 onMounted(() => {
-  const saved = localStorage.getItem('preview_backend_url')
-  if (saved) backendUrl.value = saved
+  window.addEventListener('message', receiveReady)
+  stopCompleted = downloads.onCompleted(task => {
+    if (task.context_id !== `workflow:${props.workflowId}`) return
+    for (const binding of task.bindings || []) {
+      bridgeRequest('applyInstalledModel', {
+        ...binding,
+        relativeFilename: task.filename,
+      }).catch(() => {})
+    }
+  })
+})
+onUnmounted(() => {
+  window.removeEventListener('message', receiveReady)
+  stopCompleted?.()
 })
 
 function connect() {
@@ -166,23 +329,19 @@ function confirmConnect() {
   doConnect()
 }
 
-function doConnect() {
-  connecting.value = true
-  connError.value = false
-  try {
-    localStorage.setItem('preview_backend_url', backendUrl.value.trim())
-    connected.value = true
-    previewKey.value++
-  } catch {
-    connError.value = true
-  } finally {
-    connecting.value = false
-  }
+async function doConnect() {
+  bridgeReady.value = false
+  missingModels.value = []
+  const success = connectionMode.value === 'direct'
+    ? await comfy.connectDirect()
+    : comfy.connectProxy()
+  if (success) previewKey.value++
 }
 
 function disconnect() {
-  connected.value = false
-  connError.value = false
+  comfy.disconnect()
+  bridgeReady.value = false
+  missingModels.value = []
   previewKey.value++
 }
 </script>

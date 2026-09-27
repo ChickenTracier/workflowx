@@ -143,7 +143,7 @@ Server/
 │   └── GET  /altcha-status, GET /altcha-challenge
 ├── /models/
 │   ├── GET  /search, GET /:id, GET /:id/summary, GET /versions/:id
-│   ├── GET  /download/:id, GET /download-url                         [JWT]
+│   ├── GET  /download/:id, POST /download-manifest                   [JWT]
 │   └── POST /:id/star, DELETE /:id/star, GET /:id/starred            [JWT]
 ├── /workflows/
 │   ├── GET  /, GET /:id (optional auth)
@@ -359,8 +359,9 @@ pnpm build:antd                    # 生产构建
 
 ```bash
 cd frontend && pnpm install
-pnpm exec vite build --config vite.config.mts
-cp -r dist/* ../Server/preview/static/
+pnpm build
+rm -rf ../Server/preview/static
+cp -r dist ../Server/preview/static
 ```
 
 ---

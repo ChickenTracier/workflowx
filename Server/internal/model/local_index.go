@@ -10,7 +10,7 @@ type CivitaiLocalIndex struct {
 	Type          string    `gorm:"index;size:64" json:"type"`
 	ImageURL      string    `gorm:"type:text" json:"image_url"`
 	FileCount     int       `json:"file_count"`
-	VersionID     int       `json:"version_id"`
+	VersionID     int64     `json:"version_id"`
 	DownloadCount int       `gorm:"default:0" json:"download_count"`
 	IndexedAt     time.Time `json:"indexed_at"`
 }

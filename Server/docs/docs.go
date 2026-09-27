@@ -351,6 +351,75 @@ const docTemplate = `{
                 }
             }
         },
+        "/models/download-manifest": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Validates model/version/file ownership and immutable artifact metadata before resolving a signed URL.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "models"
+                ],
+                "summary": "Resolve an exact Civitai artifact manifest",
+                "parameters": [
+                    {
+                        "description": "Exact Civitai artifact IDs",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/wf-server_internal_dto.DownloadManifestRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/wf-server_pkg_app.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/wf-server_internal_service.DownloadManifest"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/wf-server_pkg_app.Response"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/wf-server_pkg_app.Response"
+                        }
+                    },
+                    "502": {
+                        "description": "Bad Gateway",
+                        "schema": {
+                            "$ref": "#/definitions/wf-server_pkg_app.Response"
+                        }
+                    }
+                }
+            }
+        },
         "/models/download/{id}": {
             "get": {
                 "description": "Requires auth via Bearer header or access_token query param. type=json returns download URL, type=redirect does a 302 redirect.",
@@ -1254,6 +1323,9 @@ const docTemplate = `{
         "wf-server_internal_dto.CreateModelRefRequest": {
             "type": "object",
             "properties": {
+                "civitai_file_id": {
+                    "type": "integer"
+                },
                 "civitai_model_id": {
                     "type": "integer"
                 },
@@ -1261,6 +1333,15 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "download_url": {
+                    "type": "string"
+                },
+                "expected_size_bytes": {
+                    "type": "integer"
+                },
+                "file_name": {
+                    "type": "string"
+                },
+                "folder_key": {
                     "type": "string"
                 },
                 "model_name": {
@@ -1273,6 +1354,12 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "preview_url": {
+                    "type": "string"
+                },
+                "sha256": {
+                    "type": "string"
+                },
+                "workflow_model_path": {
                     "type": "string"
                 }
             }
@@ -1314,6 +1401,25 @@ const docTemplate = `{
                 }
             }
         },
+        "wf-server_internal_dto.DownloadManifestRequest": {
+            "type": "object",
+            "required": [
+                "file_id",
+                "model_id",
+                "version_id"
+            ],
+            "properties": {
+                "file_id": {
+                    "type": "integer"
+                },
+                "model_id": {
+                    "type": "integer"
+                },
+                "version_id": {
+                    "type": "integer"
+                }
+            }
+        },
         "wf-server_internal_dto.LoginRequest": {
             "type": "object",
             "required": [
@@ -1335,6 +1441,9 @@ const docTemplate = `{
         "wf-server_internal_dto.ModelRefResponse": {
             "type": "object",
             "properties": {
+                "civitai_file_id": {
+                    "type": "integer"
+                },
                 "civitai_model_id": {
                     "type": "integer"
                 },
@@ -1342,6 +1451,15 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "download_url": {
+                    "type": "string"
+                },
+                "expected_size_bytes": {
+                    "type": "integer"
+                },
+                "file_name": {
+                    "type": "string"
+                },
+                "folder_key": {
                     "type": "string"
                 },
                 "id": {
@@ -1357,6 +1475,12 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "preview_url": {
+                    "type": "string"
+                },
+                "sha256": {
+                    "type": "string"
+                },
+                "workflow_model_path": {
                     "type": "string"
                 }
             }
@@ -1596,14 +1720,23 @@ const docTemplate = `{
                 "downloadUrl": {
                     "type": "string"
                 },
+                "hashes": {
+                    "$ref": "#/definitions/wf-server_internal_service.CivitaiModelFileHashes"
+                },
                 "id": {
                     "type": "integer"
+                },
+                "metadata": {
+                    "$ref": "#/definitions/wf-server_internal_service.CivitaiModelFileMetadata"
                 },
                 "name": {
                     "type": "string"
                 },
                 "pickleScanResult": {
                     "type": "string"
+                },
+                "primary": {
+                    "type": "boolean"
                 },
                 "sizeKB": {
                     "type": "number"
@@ -1612,6 +1745,40 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "virusScanResult": {
+                    "type": "string"
+                }
+            }
+        },
+        "wf-server_internal_service.CivitaiModelFileHashes": {
+            "type": "object",
+            "properties": {
+                "AutoV1": {
+                    "type": "string"
+                },
+                "AutoV2": {
+                    "type": "string"
+                },
+                "BLAKE3": {
+                    "type": "string"
+                },
+                "CRC32": {
+                    "type": "string"
+                },
+                "SHA256": {
+                    "type": "string"
+                }
+            }
+        },
+        "wf-server_internal_service.CivitaiModelFileMetadata": {
+            "type": "object",
+            "properties": {
+                "format": {
+                    "type": "string"
+                },
+                "fp": {
+                    "type": "string"
+                },
+                "size": {
                     "type": "string"
                 }
             }
@@ -1656,6 +1823,9 @@ const docTemplate = `{
         "wf-server_internal_service.CivitaiModelVersion": {
             "type": "object",
             "properties": {
+                "air": {
+                    "type": "string"
+                },
                 "baseModel": {
                     "type": "string"
                 },
@@ -1680,6 +1850,9 @@ const docTemplate = `{
                         "$ref": "#/definitions/wf-server_internal_service.CivitaiModelImage"
                     }
                 },
+                "modelId": {
+                    "type": "integer"
+                },
                 "name": {
                     "type": "string"
                 },
@@ -1702,6 +1875,41 @@ const docTemplate = `{
                 },
                 "metadata": {
                     "$ref": "#/definitions/wf-server_internal_service.SearchMetadata"
+                }
+            }
+        },
+        "wf-server_internal_service.DownloadManifest": {
+            "type": "object",
+            "properties": {
+                "download_url": {
+                    "type": "string"
+                },
+                "expires_at": {
+                    "type": "string"
+                },
+                "file_id": {
+                    "type": "integer"
+                },
+                "folder_key": {
+                    "type": "string"
+                },
+                "install_name": {
+                    "type": "string"
+                },
+                "model_id": {
+                    "type": "integer"
+                },
+                "original_name": {
+                    "type": "string"
+                },
+                "sha256": {
+                    "type": "string"
+                },
+                "size_bytes": {
+                    "type": "integer"
+                },
+                "version_id": {
+                    "type": "integer"
                 }
             }
         },
@@ -1782,7 +1990,7 @@ var SwaggerInfo = &swag.Spec{
 	Host:             "",
 	BasePath:         "/api/v1",
 	Schemes:          []string{},
-	Title:            "WF Server - ComfyUI Workflow Sharing",
+	Title:            "WorkflowX - ComfyUI Workflow Sharing",
 	Description:      "A ComfyUI workflow sharing platform with Civitai integration.",
 	InfoInstanceName: "swagger",
 	SwaggerTemplate:  docTemplate,

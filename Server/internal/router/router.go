@@ -139,7 +139,6 @@ func Setup(cfg *config.Config, db *gorm.DB, cacheDB *gorm.DB, configPath string)
 		{
 			models.GET("/search", civitaiHandler.SearchModels)
 			models.GET("/download/:id", civitaiHandler.DownloadModel)
-			models.GET("/download-url", civitaiHandler.DownloadByURL)
 			models.GET("/versions/:id", civitaiHandler.GetModelVersion)
 			models.GET("/:id/summary", publicSummaryHandler.GetModelSummary)
 			models.GET("/:id", civitaiHandler.GetModel)
@@ -166,6 +165,7 @@ func Setup(cfg *config.Config, db *gorm.DB, cacheDB *gorm.DB, configPath string)
 		authed.Use(middleware.Auth(authService))
 		{
 			authed.POST("/upload", uploadHandler.Upload)
+			authed.POST("/models/download-manifest", civitaiHandler.DownloadManifest)
 
 			authed.POST("/workflows", workflowHandler.Create)
 			authed.PUT("/workflows/:id", workflowHandler.Update)

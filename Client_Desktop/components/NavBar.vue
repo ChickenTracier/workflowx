@@ -12,6 +12,9 @@ const token = useCookie('token')
 const user = ref<any>(null)
 const languageSaving = ref(false)
 const config = useRuntimeConfig()
+const comfy = useComfyConnection()
+const downloads = useComfyDownloads()
+const { visibleTasks, activeCount } = downloads
 
 const themes = computed(() => [
   { label: t('appearance.light'), value: 'light', icon: 'i-lucide-sun' },
@@ -119,6 +122,39 @@ function logout() {
   navigateTo('/')
 }
 
+function formatBytes(bytes: number) {
+  if (!bytes) return '0 B'
+  const units = ['B', 'KB', 'MB', 'GB']
+  const unit = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1)
+  return `${(bytes / 1024 ** unit).toFixed(unit ? 1 : 0)} ${units[unit]}`
+}
+
+async function retryDownload(task: any) {
+  try {
+    if (!task.model_id || !task.version_id || !task.file_id) throw new Error('Download source is unavailable')
+    await downloads.dismiss(task)
+    await downloads.enqueueManifest({
+      model_id: task.model_id,
+      version_id: task.version_id,
+      file_id: task.file_id,
+      filename: task.filename,
+      folder_key: task.folder_key,
+      context_id: task.context_id,
+      bindings: task.bindings,
+    })
+  } catch (e: any) {
+    toast.error(e.message || t('errors.downloadFailed'))
+  }
+}
+
+async function cancelDownload(task: any) {
+  try {
+    await downloads.cancel(task)
+  } catch (e: any) {
+    toast.error(e.message || t('errors.downloadFailed'))
+  }
+}
+
 watch(token, fetchUser, { immediate: true })
 </script>
 
@@ -139,6 +175,44 @@ watch(token, fetchUser, { immediate: true })
       <div class="ml-auto w-auto sm:w-full sm:max-w-xs lg:max-w-sm">
         <AppSearch />
       </div>
+
+      <UPopover :content="{ align: 'end', sideOffset: 8 }">
+        <UButton color="neutral" variant="ghost" :aria-label="t('downloads.title')" class="relative">
+          <UIcon name="i-lucide-download" class="size-5" />
+          <span v-if="activeCount" class="absolute -top-0.5 -right-0.5 grid min-w-4 rounded-full bg-primary px-1 text-[10px] leading-4 text-white">{{ activeCount }}</span>
+          <span class="absolute right-1 bottom-1 size-2 rounded-full ring-2 ring-default" :class="comfy.connected.value && comfy.connectionMode.value === 'direct' ? 'bg-success' : 'bg-dimmed'" />
+        </UButton>
+
+        <template #content>
+          <div class="w-80 max-w-[calc(100vw-2rem)] p-4">
+            <div class="mb-3 flex items-center justify-between gap-3">
+              <p class="font-semibold text-highlighted">{{ t('downloads.title') }}</p>
+              <UBadge :color="comfy.connected.value && comfy.connectionMode.value === 'direct' ? 'success' : 'neutral'" variant="soft">
+                {{ comfy.connected.value && comfy.connectionMode.value === 'direct' ? t('downloads.connected') : t('downloads.disconnected') }}
+              </UBadge>
+            </div>
+            <p v-if="!visibleTasks.length" class="py-5 text-center text-sm text-muted">{{ t('downloads.empty') }}</p>
+            <div v-else class="max-h-96 space-y-3 overflow-y-auto">
+              <div v-for="task in visibleTasks" :key="task.id" class="rounded-lg border border-default p-3">
+                <div class="flex items-start justify-between gap-2">
+                  <p class="min-w-0 truncate text-sm font-medium text-highlighted" :title="task.filename">{{ task.filename }}</p>
+                  <UBadge :color="task.status === 'failed' ? 'error' : 'neutral'" variant="soft" size="sm">{{ t(`downloads.status.${task.status}`) }}</UBadge>
+                </div>
+                <UProgress v-if="task.status !== 'failed'" :model-value="task.total ? Math.min(100, task.bytes / task.total * 100) : undefined" size="sm" class="mt-2" />
+                <p v-if="task.status === 'failed'" class="mt-2 text-xs text-error">{{ task.error || t('downloads.failed') }}</p>
+                <div class="mt-2 flex items-center justify-between gap-2 text-xs text-muted">
+                  <span>{{ formatBytes(task.bytes) }}<template v-if="task.total"> / {{ formatBytes(task.total) }}</template><template v-if="task.speed"> · {{ formatBytes(task.speed) }}/s</template></span>
+                  <div class="flex shrink-0 gap-1">
+                    <UButton v-if="task.status === 'failed'" :label="t('downloads.retry')" color="neutral" variant="ghost" size="xs" @click="retryDownload(task)" />
+                    <UButton v-if="task.status === 'failed'" icon="i-lucide-x" color="neutral" variant="ghost" size="xs" square :aria-label="t('downloads.dismiss')" @click="downloads.dismiss(task)" />
+                    <UButton v-else :label="t('downloads.cancel')" color="error" variant="ghost" size="xs" @click="cancelDownload(task)" />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </template>
+      </UPopover>
 
       <UPopover :content="{ align: 'end', sideOffset: 8 }">
         <UButton icon="i-lucide-palette" color="neutral" variant="ghost" :aria-label="t('appearance.title')" />

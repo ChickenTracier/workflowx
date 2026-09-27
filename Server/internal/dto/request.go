@@ -24,24 +24,30 @@ type ChangePasswordRequest struct {
 }
 
 type CreateWorkflowRequest struct {
-	Title        string                 `json:"title" binding:"required,max=256"`
-	Description  string                 `json:"description"`
-	WorkflowJSON string                 `json:"workflow_json" binding:"required"`
-	CoverURL     string                 `json:"cover_url"`
-	Category     string                 `json:"category"`
-	Tags         string                 `json:"tags"`
-	IsPublic     bool                   `json:"is_public"`
+	Title        string                  `json:"title" binding:"required,max=256"`
+	Description  string                  `json:"description"`
+	WorkflowJSON string                  `json:"workflow_json" binding:"required"`
+	CoverURL     string                  `json:"cover_url"`
+	Category     string                  `json:"category"`
+	Tags         string                  `json:"tags"`
+	IsPublic     bool                    `json:"is_public"`
 	ModelRefs    []CreateModelRefRequest `json:"model_refs"`
 }
 
 type CreateModelRefRequest struct {
-	ModelName        string `json:"model_name"`
-	ModelType        string `json:"model_type"`
-	NodeID           string `json:"node_id"`
-	CivitaiModelID   int    `json:"civitai_model_id"`
-	CivitaiVersionID int    `json:"civitai_version_id"`
-	DownloadURL      string `json:"download_url"`
-	PreviewURL       string `json:"preview_url"`
+	ModelName         string `json:"model_name"`
+	ModelType         string `json:"model_type"`
+	NodeID            string `json:"node_id"`
+	CivitaiModelID    int64  `json:"civitai_model_id"`
+	CivitaiVersionID  int64  `json:"civitai_version_id"`
+	CivitaiFileID     int64  `json:"civitai_file_id"`
+	FileName          string `json:"file_name"`
+	WorkflowModelPath string `json:"workflow_model_path"`
+	FolderKey         string `json:"folder_key"`
+	SHA256            string `json:"sha256"`
+	ExpectedSizeBytes int64  `json:"expected_size_bytes"`
+	DownloadURL       string `json:"download_url"`
+	PreviewURL        string `json:"preview_url"`
 }
 
 type UpdateWorkflowRequest struct {
@@ -66,6 +72,12 @@ type ModelSearchRequest struct {
 	Page   int    `form:"page"`
 	Limit  int    `form:"limit"`
 	Cursor string `form:"cursor"`
+}
+
+type DownloadManifestRequest struct {
+	ModelID   int64 `json:"model_id" binding:"required,gt=0"`
+	VersionID int64 `json:"version_id" binding:"required,gt=0"`
+	FileID    int64 `json:"file_id" binding:"required,gt=0"`
 }
 
 type VerifyEmailRequest struct {

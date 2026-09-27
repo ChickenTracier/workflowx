@@ -181,7 +181,7 @@ node .output/server/index.mjs
 | GET | `/models/search?query=&type=&page=&limit=` | No | Search/browse Civitai models |
 | GET | `/models/:id` | No | Model detail |
 | GET | `/models/versions/:id` | No | Version detail |
-| GET | `/models/download-url?url=` | Yes | Resolve file download URL |
+| POST | `/models/download-manifest` | Yes | Resolve an exact Civitai artifact manifest |
 | POST | `/models/:id/star` | Yes | Star model |
 | DELETE | `/models/:id/star` | Yes | Unstar model |
 | GET | `/models/:id/starred` | Yes | Check if starred |
@@ -245,8 +245,9 @@ Front-end modifications tracked at [frontend @ b11a517](https://gitea.jlj1102.co
 ```bash
 cd frontend
 pnpm install
-pnpm exec vite build --config vite.config.mts
-cp -r dist/* ../Server/preview/static/
+pnpm build
+rm -rf ../Server/preview/static
+cp -r dist ../Server/preview/static
 
 cd ../Server
 cp config.yaml.example config.yaml  # if not already done

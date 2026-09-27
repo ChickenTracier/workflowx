@@ -2,11 +2,17 @@ package service
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
+	"math"
 	"net/http"
 	"net/url"
+	"path"
+	"regexp"
 	"sort"
+	"strconv"
+	"strings"
 	"time"
 
 	"wf-server/internal/config"
@@ -19,6 +25,8 @@ type CivitaiService struct {
 	cacheService *CacheService
 }
 
+var ErrInvalidCivitaiArtifact = errors.New("invalid civitai artifact")
+
 type DownloadURLResponse struct {
 	URL string `json:"url"`
 }
@@ -27,6 +35,7 @@ func NewCivitaiService(cfg config.CivitaiConfig, cacheService *CacheService) *Ci
 	client := resty.New().
 		SetBaseURL(cfg.BaseURL).
 		SetTimeout(cfg.Timeout).
+		SetRedirectPolicy(resty.NoRedirectPolicy()).
 		SetHeader("User-Agent", "WorkflowX/1.0")
 
 	if cfg.EnableProxy && cfg.ProxyURL != "" {
@@ -73,31 +82,63 @@ type CivitaiModel struct {
 }
 
 type CivitaiModelStats struct {
-	DownloadCount  int `json:"downloadCount"`
-	ThumbsUpCount  int `json:"thumbsUpCount"`
+	DownloadCount   int `json:"downloadCount"`
+	ThumbsUpCount   int `json:"thumbsUpCount"`
 	ThumbsDownCount int `json:"thumbsDownCount"`
-	CommentCount   int `json:"commentCount"`
+	CommentCount    int `json:"commentCount"`
 }
 
 type CivitaiModelVersion struct {
-	ID          int                    `json:"id"`
-	Name        string                 `json:"name"`
-	Description string                 `json:"description"`
-	DownloadURL string                 `json:"downloadUrl"`
-	TrainedWords []string              `json:"trainedWords"`
-	Files       []CivitaiModelFile     `json:"files"`
-	Images      []CivitaiModelImage    `json:"images"`
-	BaseModel   string                 `json:"baseModel"`
+	ID           int64               `json:"id"`
+	ModelID      int64               `json:"modelId"`
+	Air          string              `json:"air"`
+	Name         string              `json:"name"`
+	Description  string              `json:"description"`
+	DownloadURL  string              `json:"downloadUrl"`
+	TrainedWords []string            `json:"trainedWords"`
+	Files        []CivitaiModelFile  `json:"files"`
+	Images       []CivitaiModelImage `json:"images"`
+	BaseModel    string              `json:"baseModel"`
 }
 
 type CivitaiModelFile struct {
-	ID               int     `json:"id"`
-	Name             string  `json:"name"`
-	SizeKB           float64 `json:"sizeKB"`
-	Type             string  `json:"type"`
-	DownloadURL      string  `json:"downloadUrl"`
-	PickleScanResult string  `json:"pickleScanResult"`
-	VirusScanResult  string  `json:"virusScanResult"`
+	ID               int64                    `json:"id"`
+	Name             string                   `json:"name"`
+	SizeKB           float64                  `json:"sizeKB"`
+	Type             string                   `json:"type"`
+	Primary          bool                     `json:"primary"`
+	Hashes           CivitaiModelFileHashes   `json:"hashes"`
+	Metadata         CivitaiModelFileMetadata `json:"metadata"`
+	DownloadURL      string                   `json:"downloadUrl"`
+	PickleScanResult string                   `json:"pickleScanResult"`
+	VirusScanResult  string                   `json:"virusScanResult"`
+}
+
+type CivitaiModelFileHashes struct {
+	AutoV1 string `json:"AutoV1"`
+	AutoV2 string `json:"AutoV2"`
+	SHA256 string `json:"SHA256"`
+	CRC32  string `json:"CRC32"`
+	BLAKE3 string `json:"BLAKE3"`
+}
+
+type CivitaiModelFileMetadata struct {
+	Format string `json:"format"`
+	Size   string `json:"size"`
+	FP     string `json:"fp"`
+}
+
+type DownloadManifest struct {
+	ModelID      int64      `json:"model_id"`
+	VersionID    int64      `json:"version_id"`
+	FileID       int64      `json:"file_id"`
+	OriginalName string     `json:"original_name"`
+	InstallName  string     `json:"install_name"`
+	SizeBytes    int64      `json:"size_bytes"`
+	SHA256       string     `json:"sha256"`
+	FolderKey    string     `json:"folder_key"`
+	DownloadURL  string     `json:"download_url"`
+	ExpiresAt    *time.Time `json:"expires_at,omitempty"`
 }
 
 type CivitaiModelImage struct {
@@ -109,8 +150,8 @@ type CivitaiModelImage struct {
 }
 
 type CivitaiSearchResult struct {
-	Items      []CivitaiModel `json:"items"`
-	Metadata   SearchMetadata `json:"metadata"`
+	Items    []CivitaiModel `json:"items"`
+	Metadata SearchMetadata `json:"metadata"`
 }
 
 type SearchMetadata struct {
@@ -379,7 +420,7 @@ func (s *CivitaiService) doSearchModels(params ModelSearchParams) (*CivitaiSearc
 	return &result, nil
 }
 
-func (s *CivitaiService) GetModel(modelID int) (*CivitaiModel, error) {
+func (s *CivitaiService) GetModel(modelID int64) (*CivitaiModel, error) {
 	cacheKey := fmt.Sprintf("model_%d", modelID)
 	if s.cacheService != nil {
 		if cached, ok := s.cacheService.Get(cacheKey); ok {
@@ -404,7 +445,7 @@ func (s *CivitaiService) GetModel(modelID int) (*CivitaiModel, error) {
 	return result, nil
 }
 
-func (s *CivitaiService) doGetModel(modelID int) (*CivitaiModel, error) {
+func (s *CivitaiService) doGetModel(modelID int64) (*CivitaiModel, error) {
 	resp, err := s.client.R().Get(fmt.Sprintf("/models/%d", modelID))
 	if err != nil {
 		return nil, fmt.Errorf("civitai request failed: %w", err)
@@ -420,7 +461,7 @@ func (s *CivitaiService) doGetModel(modelID int) (*CivitaiModel, error) {
 	return &model, nil
 }
 
-func (s *CivitaiService) GetModelVersion(versionID int) (*CivitaiModelVersion, error) {
+func (s *CivitaiService) GetModelVersion(versionID int64) (*CivitaiModelVersion, error) {
 	cacheKey := fmt.Sprintf("model_version_%d", versionID)
 	if s.cacheService != nil {
 		if cached, ok := s.cacheService.Get(cacheKey); ok {
@@ -445,7 +486,7 @@ func (s *CivitaiService) GetModelVersion(versionID int) (*CivitaiModelVersion, e
 	return result, nil
 }
 
-func (s *CivitaiService) doGetModelVersion(versionID int) (*CivitaiModelVersion, error) {
+func (s *CivitaiService) doGetModelVersion(versionID int64) (*CivitaiModelVersion, error) {
 	resp, err := s.client.R().Get(fmt.Sprintf("/model-versions/%d", versionID))
 	if err != nil {
 		return nil, fmt.Errorf("civitai request failed: %w", err)
@@ -461,40 +502,158 @@ func (s *CivitaiService) doGetModelVersion(versionID int) (*CivitaiModelVersion,
 	return &version, nil
 }
 
-func (s *CivitaiService) ResolveDownloadURL(rawURL string) (string, error) {
-	parsedURL, err := url.Parse(rawURL)
+func (s *CivitaiService) GetDownloadURL(versionID int64, fileID ...int64) (string, error) {
+	downloadURL, err := s.downloadURL(versionID, fileID...)
 	if err != nil {
-		return "", fmt.Errorf("parse url: %w", err)
+		return "", err
 	}
-	downloadPath := parsedURL.Path
-	if parsedURL.RawQuery != "" {
-		downloadPath += "?" + parsedURL.RawQuery
-	}
-
-	if parsedURL.Scheme != "" && parsedURL.Host != "" {
-		downloadURL := fmt.Sprintf("%s://%s%s", parsedURL.Scheme, parsedURL.Host, downloadPath)
-		return s.followDownloadRedirect(downloadURL)
-	}
-
-	base, err := url.Parse(s.client.BaseURL)
-	if err != nil || base == nil {
-		base = &url.URL{Scheme: "https", Host: "civitai.com"}
-	}
-	downloadURL := fmt.Sprintf("%s://%s%s", base.Scheme, base.Host, downloadPath)
 	return s.followDownloadRedirect(downloadURL)
 }
 
-func (s *CivitaiService) GetDownloadURL(versionID int, fileID ...int) (string, error) {
-	rawBase := s.client.BaseURL
-	base, err := url.Parse(rawBase)
-	if err != nil || base == nil {
-		base = &url.URL{Scheme: "https", Host: "civitai.com"}
+func (s *CivitaiService) downloadURL(versionID int64, fileID ...int64) (string, error) {
+	base, err := url.Parse(s.client.BaseURL)
+	if err != nil || (base.Scheme != "http" && base.Scheme != "https") || base.Host == "" || base.User != nil {
+		return "", fmt.Errorf("invalid configured civitai base URL")
 	}
-	downloadURL := fmt.Sprintf("%s://%s/api/download/models/%d", base.Scheme, base.Host, versionID)
+	u := &url.URL{Scheme: base.Scheme, Host: base.Host, Path: fmt.Sprintf("/api/download/models/%d", versionID)}
 	if len(fileID) > 0 && fileID[0] > 0 {
-		downloadURL = fmt.Sprintf("%s?fileId=%d", downloadURL, fileID[0])
+		u.RawQuery = url.Values{"fileId": {strconv.FormatInt(fileID[0], 10)}}.Encode()
 	}
-	return s.followDownloadRedirect(downloadURL)
+	return u.String(), nil
+}
+
+func (s *CivitaiService) GetDownloadManifest(modelID, versionID, fileID int64) (*DownloadManifest, error) {
+	manifest, err := s.GetArtifactManifest(modelID, versionID, fileID)
+	if err != nil {
+		return nil, err
+	}
+	manifest.DownloadURL, err = s.GetDownloadURL(versionID, fileID)
+	if err != nil {
+		return nil, err
+	}
+	manifest.ExpiresAt = parseDownloadExpiry(manifest.DownloadURL)
+	return manifest, nil
+}
+
+func (s *CivitaiService) GetArtifactManifest(modelID, versionID, fileID int64) (*DownloadManifest, error) {
+	version, err := s.GetModelVersion(versionID)
+	if err != nil {
+		return nil, err
+	}
+	if version.ModelID != modelID {
+		return nil, fmt.Errorf("%w: version does not belong to model", ErrInvalidCivitaiArtifact)
+	}
+	model, err := s.GetModel(modelID)
+	if err != nil {
+		return nil, err
+	}
+	if int64(model.ID) != modelID {
+		return nil, fmt.Errorf("%w: model response ID does not match request", ErrInvalidCivitaiArtifact)
+	}
+	manifest, err := buildDownloadManifest(model.Type, version, fileID)
+	if err != nil {
+		return nil, err
+	}
+	manifest.ModelID = modelID
+	return manifest, nil
+}
+
+var sha256Pattern = regexp.MustCompile(`^[0-9a-fA-F]{64}$`)
+
+func buildDownloadManifest(modelType string, version *CivitaiModelVersion, fileID int64) (*DownloadManifest, error) {
+	var file *CivitaiModelFile
+	for i := range version.Files {
+		if version.Files[i].ID == fileID {
+			file = &version.Files[i]
+			break
+		}
+	}
+	if file == nil {
+		return nil, fmt.Errorf("%w: file not found in version", ErrInvalidCivitaiArtifact)
+	}
+	name := path.Base(strings.ReplaceAll(strings.TrimSpace(file.Name), `\`, "/"))
+	if name == "" || name == "." || !allowedModelExtension(path.Ext(name)) {
+		return nil, fmt.Errorf("%w: unsupported file name", ErrInvalidCivitaiArtifact)
+	}
+	if !sha256Pattern.MatchString(file.Hashes.SHA256) {
+		return nil, fmt.Errorf("%w: missing or invalid SHA256", ErrInvalidCivitaiArtifact)
+	}
+	if file.SizeKB <= 0 || file.SizeKB > float64(math.MaxInt64)/1024 {
+		return nil, fmt.Errorf("%w: invalid file size", ErrInvalidCivitaiArtifact)
+	}
+	size := int64(math.Round(file.SizeKB * 1024))
+	if size <= 0 {
+		return nil, fmt.Errorf("%w: invalid file size", ErrInvalidCivitaiArtifact)
+	}
+	folder, ok := modelFolderKey(modelType, file.Type)
+	if !ok {
+		return nil, fmt.Errorf("%w: unsupported model type", ErrInvalidCivitaiArtifact)
+	}
+	return &DownloadManifest{
+		VersionID: version.ID, FileID: file.ID, OriginalName: name,
+		InstallName: fmt.Sprintf("%d-%s", file.ID, name), SizeBytes: size,
+		SHA256: strings.ToLower(file.Hashes.SHA256), FolderKey: folder,
+	}, nil
+}
+
+func allowedModelExtension(ext string) bool {
+	switch strings.ToLower(ext) {
+	case ".safetensors", ".ckpt", ".pt", ".pth", ".bin", ".gguf":
+		return true
+	default:
+		return false
+	}
+}
+
+func modelFolderKey(modelType, fileType string) (string, bool) {
+	if strings.EqualFold(fileType, "VAE") {
+		return "vae", true
+	}
+	switch strings.ToLower(strings.ReplaceAll(modelType, " ", "")) {
+	case "checkpoint":
+		return "checkpoints", true
+	case "lora", "locon", "dora":
+		return "loras", true
+	case "textualinversion":
+		return "embeddings", true
+	case "vae":
+		return "vae", true
+	case "controlnet":
+		return "controlnet", true
+	case "upscaler":
+		return "upscale_models", true
+	case "hypernetwork":
+		return "hypernetworks", true
+	default:
+		return "", false
+	}
+}
+
+func parseDownloadExpiry(rawURL string) *time.Time {
+	u, err := url.Parse(rawURL)
+	if err != nil {
+		return nil
+	}
+	q := u.Query()
+	for _, key := range []string{"Expires", "expires", "expiry"} {
+		if value := q.Get(key); value != "" {
+			if unix, err := strconv.ParseInt(value, 10, 64); err == nil {
+				t := time.Unix(unix, 0).UTC()
+				return &t
+			}
+			if t, err := time.Parse(time.RFC3339, value); err == nil {
+				t = t.UTC()
+				return &t
+			}
+		}
+	}
+	if start, err := time.Parse("20060102T150405Z", q.Get("X-Amz-Date")); err == nil {
+		if seconds, err := strconv.ParseInt(q.Get("X-Amz-Expires"), 10, 64); err == nil {
+			t := start.Add(time.Duration(seconds) * time.Second).UTC()
+			return &t
+		}
+	}
+	return nil
 }
 
 func (s *CivitaiService) followDownloadRedirect(downloadURL string) (string, error) {
@@ -502,6 +661,11 @@ func (s *CivitaiService) followDownloadRedirect(downloadURL string) (string, err
 }
 
 func (s *CivitaiService) resolveRedirect(downloadURL string) (string, error) {
+	configured, err := url.Parse(s.client.BaseURL)
+	target, targetErr := url.Parse(downloadURL)
+	if err != nil || targetErr != nil || configured.Scheme != target.Scheme || !strings.EqualFold(configured.Host, target.Host) {
+		return "", fmt.Errorf("download URL is not on the configured civitai host")
+	}
 	httpClient := &http.Client{
 		Timeout: s.client.GetClient().Timeout,
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {
@@ -551,13 +715,12 @@ func (s *CivitaiService) resolveRedirect(downloadURL string) (string, error) {
 		}
 
 		if parsed.Host == "" {
-			base, _ := url.Parse(s.client.BaseURL)
-			if base != nil {
-				location = base.ResolveReference(parsed).String()
-			}
+			parsed = target.ResolveReference(parsed)
 		}
-
-		return location, nil
+		if (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
+			return "", fmt.Errorf("invalid redirect URL scheme or host")
+		}
+		return parsed.String(), nil
 	}
 
 	return "", fmt.Errorf("unexpected status %d from %s", resp.StatusCode, downloadURL)

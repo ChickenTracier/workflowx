@@ -27,3 +27,4 @@ Server/preview/object_info.json
 # Vitepress build output (copied to public/ during Nuxt build)
 Client_Desktop/public/docs/
 Client_Desktop/public/dev/
+ComfyUI_WorkflowX_Downloader/

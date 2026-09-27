@@ -155,6 +155,43 @@ var backend = ` + string(backendJSON) + `
 var connected = false
 var injected = false
 var attempts = 0
+var bridgeReady = false
+var parentOrigin = null
+var pendingRequests = new Set()
+
+try {
+  if (document.referrer) parentOrigin = new URL(document.referrer).origin
+} catch(e) {}
+
+function announceBridgeReady() {
+  if (bridgeReady && injected && parentOrigin && window.parent !== window) {
+    window.parent.postMessage({ type: 'workflow-preview/ready' }, parentOrigin)
+  }
+}
+
+window.addEventListener('message', function(event) {
+  var message = event.data
+  if (!message || typeof message !== 'object') return
+
+  if (event.source === window.parent && event.origin === parentOrigin) {
+    if (message.type !== 'workflow-preview/request' || typeof message.requestId !== 'string' || !message.requestId) return
+    if (message.action !== 'refreshMissingModels' && message.action !== 'applyInstalledModel') return
+    if (pendingRequests.has(message.requestId)) return
+    pendingRequests.add(message.requestId)
+    iframe.contentWindow.postMessage(message, window.location.origin)
+    return
+  }
+
+  if (event.source !== iframe.contentWindow || event.origin !== window.location.origin) return
+  if (message.type === 'workflow-preview/ready') {
+    bridgeReady = true
+    announceBridgeReady()
+    return
+  }
+  if (message.type !== 'workflow-preview/response' || typeof message.requestId !== 'string' || !pendingRequests.has(message.requestId)) return
+  pendingRequests.delete(message.requestId)
+  if (parentOrigin && window.parent !== window) window.parent.postMessage(message, parentOrigin)
+})
 
 if (backend) {
   window.__PREVIEW_BACKEND__ = backend
@@ -345,25 +382,30 @@ function inject() {
     if (typeof w.app.loadGraphData !== 'function') { retry(); return }
 
     console.log('[preview] inject: graph ready, loading graph data')
-    w.app.loadGraphData(JSON.parse(JSON.stringify(data)))
-    injected = true
-    if (backend) connected = true
-    iframe.style.display = 'block'
-    loader.style.opacity = '0'
-    setTimeout(function(){ loader.style.display = 'none' }, 400)
-    updateToolbar()
-    if (backend) {
-      console.log('[preview] registering exec events')
-      var fetchStr = String(w.fetch)
-      var isMocked = fetchStr.indexOf('PASS') > -1 || fetchStr.indexOf('__PREVIEW_BACKEND__') > -1
-      console.log('[preview] iframe fetch mocked:', isMocked, '— backend in interceptor:', fetchStr.indexOf('__PREVIEW_BACKEND__') > -1 ? 'YES (will bypass)' : 'NO')
-      if (isMocked && fetchStr.indexOf('__PREVIEW_BACKEND__') === -1) {
-        console.error('[preview] INTERCEPTOR DID NOT DETECT BACKEND — fetching will be mocked!')
-        showWarning('Preview: backend not detected by interceptor. Try refreshing.')
+    Promise.resolve(w.app.loadGraphData(JSON.parse(JSON.stringify(data)))).then(function() {
+      injected = true
+      if (backend) connected = true
+      iframe.style.display = 'block'
+      loader.style.opacity = '0'
+      setTimeout(function(){ loader.style.display = 'none' }, 400)
+      updateToolbar()
+      announceBridgeReady()
+      if (backend) {
+        console.log('[preview] registering exec events')
+        var fetchStr = String(w.fetch)
+        var isMocked = fetchStr.indexOf('PASS') > -1 || fetchStr.indexOf('__PREVIEW_BACKEND__') > -1
+        console.log('[preview] iframe fetch mocked:', isMocked, '— backend in interceptor:', fetchStr.indexOf('__PREVIEW_BACKEND__') > -1 ? 'YES (will bypass)' : 'NO')
+        if (isMocked && fetchStr.indexOf('__PREVIEW_BACKEND__') === -1) {
+          console.error('[preview] INTERCEPTOR DID NOT DETECT BACKEND — fetching will be mocked!')
+          showWarning('Preview: backend not detected by interceptor. Try refreshing.')
+        }
+        setTimeout(checkNodes, 2000)
+        setTimeout(function() { registerExecEvents(w) }, 3000)
       }
-      setTimeout(checkNodes, 2000)
-      setTimeout(function() { registerExecEvents(w) }, 3000)
-    }
+    }).catch(function(e) {
+      console.error('[preview] graph injection failed:', e)
+      showWarning('Workflow loading failed: ' + (e.message || String(e)))
+    })
   } catch(e) { retry() }
 }
 

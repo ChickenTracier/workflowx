@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strconv"
 
+	"wf-server/internal/dto"
 	"wf-server/internal/middleware"
 	"wf-server/internal/model"
 	"wf-server/internal/repository"
@@ -17,10 +18,10 @@ import (
 )
 
 type CivitaiHandler struct {
-	civitaiService  *service.CivitaiService
-	authService     *service.AuthService
-	favoriteRepo    *repository.CivitaiFavoriteRepo
-	modelBlockRepo  *repository.ModelBlockRepo
+	civitaiService *service.CivitaiService
+	authService    *service.AuthService
+	favoriteRepo   *repository.CivitaiFavoriteRepo
+	modelBlockRepo *repository.ModelBlockRepo
 }
 
 func NewCivitaiHandler(civitaiService *service.CivitaiService, authService *service.AuthService, favoriteRepo *repository.CivitaiFavoriteRepo, modelBlockRepo *repository.ModelBlockRepo) *CivitaiHandler {
@@ -93,7 +94,7 @@ func (h *CivitaiHandler) GetModel(c *gin.Context) {
 		return
 	}
 
-	model, err := h.civitaiService.GetModel(id)
+	model, err := h.civitaiService.GetModel(int64(id))
 	if err != nil {
 		app.Error(c, http.StatusInternalServerError, errcode.ErrorInternal, err.Error())
 		return
@@ -118,7 +119,7 @@ func (h *CivitaiHandler) GetModel(c *gin.Context) {
 // @Success      200  {object} app.Response{data=service.CivitaiModelVersion}
 // @Router       /models/versions/{id} [get]
 func (h *CivitaiHandler) GetModelVersion(c *gin.Context) {
-	id, err := parseID(c)
+	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
 	if err != nil {
 		app.Error(c, http.StatusBadRequest, errcode.ErrorParamInvalid)
 		return
@@ -157,7 +158,7 @@ func (h *CivitaiHandler) DownloadModel(c *gin.Context) {
 		return
 	}
 
-	downloadURL, err := h.civitaiService.GetDownloadURL(id, queryInt(c, "fileId", 0))
+	downloadURL, err := h.civitaiService.GetDownloadURL(int64(id), int64(queryInt(c, "fileId", 0)))
 	if err != nil {
 		app.Error(c, http.StatusInternalServerError, errcode.ErrorInternal, err.Error())
 		return
@@ -172,30 +173,35 @@ func (h *CivitaiHandler) DownloadModel(c *gin.Context) {
 	app.Success(c, service.DownloadURLResponse{URL: downloadURL})
 }
 
-func (h *CivitaiHandler) DownloadByURL(c *gin.Context) {
-	if !h.checkAuth(c) {
+// DownloadManifest godoc
+// @Summary      Resolve an exact Civitai artifact manifest
+// @Description  Validates model/version/file ownership and immutable artifact metadata before resolving a signed URL.
+// @Tags         models
+// @Security     BearerAuth
+// @Accept       json
+// @Produce      json
+// @Param        request body dto.DownloadManifestRequest true "Exact Civitai artifact IDs"
+// @Success      200 {object} app.Response{data=service.DownloadManifest}
+// @Failure      400 {object} app.Response
+// @Failure      401 {object} app.Response
+// @Failure      502 {object} app.Response
+// @Router       /models/download-manifest [post]
+func (h *CivitaiHandler) DownloadManifest(c *gin.Context) {
+	var req dto.DownloadManifestRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		app.Error(c, http.StatusBadRequest, errcode.ErrorParamInvalid)
 		return
 	}
-
-	rawURL := c.Query("url")
-	if rawURL == "" {
-		app.Error(c, http.StatusBadRequest, errcode.ErrorParamInvalid, "missing url parameter")
-		return
-	}
-
-	downloadURL, err := h.civitaiService.ResolveDownloadURL(rawURL)
+	manifest, err := h.civitaiService.GetDownloadManifest(req.ModelID, req.VersionID, req.FileID)
 	if err != nil {
-		app.Error(c, http.StatusInternalServerError, errcode.ErrorInternal, err.Error())
+		if errors.Is(err, service.ErrInvalidCivitaiArtifact) {
+			app.Error(c, http.StatusBadRequest, errcode.ErrorParamInvalid, err.Error())
+			return
+		}
+		app.Error(c, http.StatusBadGateway, errcode.ErrorInternal, err.Error())
 		return
 	}
-
-	respType := c.DefaultQuery("type", "json")
-	if respType == "redirect" {
-		c.Redirect(http.StatusFound, downloadURL)
-		return
-	}
-
-	app.Success(c, service.DownloadURLResponse{URL: downloadURL})
+	app.Success(c, manifest)
 }
 
 func (h *CivitaiHandler) checkAuth(c *gin.Context) bool {

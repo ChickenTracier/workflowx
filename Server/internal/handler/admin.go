@@ -329,7 +329,7 @@ func (h *AdminHandler) BlockModel(c *gin.Context) {
 		Reason:         req.Reason,
 	}
 
-	detail, err := h.civitaiService.GetModel(id)
+	detail, err := h.civitaiService.GetModel(int64(id))
 	if err == nil && detail != nil {
 		block.ModelName = detail.Name
 		block.ModelType = detail.Type
@@ -399,7 +399,7 @@ func (h *AdminHandler) SummarizeModel(c *gin.Context) {
 	}
 	summary := &model.ModelSummary{
 		CivitaiModelID: id,
-		Status:          "pending",
+		Status:         "pending",
 		PersonaID:      personaLabel,
 		SummarizedBy:   userID,
 		SummarizedAt:   time.Now(),
@@ -418,7 +418,7 @@ func (h *AdminHandler) SummarizeModel(c *gin.Context) {
 func (h *AdminHandler) processSummary(summaryID uint, modelID int, configID, configName, personaDescriptor string) {
 	h.modelSummaryRepo.UpdateStatus(summaryID, "processing", "", "")
 
-	detail, err := h.civitaiService.GetModel(modelID)
+	detail, err := h.civitaiService.GetModel(int64(modelID))
 	if err != nil {
 		log.Printf("[admin] processSummary: get model error: %v", err)
 		h.modelSummaryRepo.UpdateStatus(summaryID, "failed", "", "")

@@ -36,16 +36,22 @@ func (Workflow) TableName() string {
 }
 
 type ModelRef struct {
-	ID               uint      `gorm:"primaryKey" json:"id"`
-	WorkflowID       uint      `gorm:"index;not null" json:"workflow_id"`
-	CivitaiModelID   int       `json:"civitai_model_id"`
-	CivitaiVersionID int       `json:"civitai_version_id"`
-	ModelName        string    `gorm:"size:256" json:"model_name"`
-	ModelType        string    `gorm:"size:64" json:"model_type"`
-	DownloadURL      string    `gorm:"type:text" json:"download_url"`
-	PreviewURL       string    `gorm:"type:text" json:"preview_url"`
-	NodeID           string    `gorm:"size:64" json:"node_id"`
-	CreatedAt        time.Time `json:"created_at"`
+	ID                uint      `gorm:"primaryKey" json:"id"`
+	WorkflowID        uint      `gorm:"index;not null" json:"workflow_id"`
+	CivitaiModelID    int64     `json:"civitai_model_id"`
+	CivitaiVersionID  int64     `json:"civitai_version_id"`
+	CivitaiFileID     int64     `json:"civitai_file_id"`
+	FileName          string    `gorm:"size:512" json:"file_name"`
+	WorkflowModelPath string    `gorm:"size:1024" json:"workflow_model_path"`
+	FolderKey         string    `gorm:"size:64" json:"folder_key"`
+	SHA256            string    `gorm:"size:64" json:"sha256"`
+	ExpectedSizeBytes int64     `json:"expected_size_bytes"`
+	ModelName         string    `gorm:"size:256" json:"model_name"`
+	ModelType         string    `gorm:"size:64" json:"model_type"`
+	DownloadURL       string    `gorm:"type:text" json:"download_url"`
+	PreviewURL        string    `gorm:"type:text" json:"preview_url"`
+	NodeID            string    `gorm:"size:64" json:"node_id"`
+	CreatedAt         time.Time `json:"created_at"`
 }
 
 func (ModelRef) TableName() string {
@@ -117,17 +123,17 @@ func (ModelBlock) TableName() string {
 }
 
 type ModelSummary struct {
-	ID               uint      `gorm:"primaryKey" json:"id"`
-	CivitaiModelID   int       `gorm:"uniqueIndex;not null" json:"civitai_model_id"`
-	SummaryText      string    `gorm:"type:text;not null" json:"summary_text"`
-	SummaryTextEn    string    `gorm:"type:text" json:"summary_text_en,omitempty"`
-	PersonaID        string    `gorm:"size:64" json:"persona_id,omitempty"`
+	ID               uint       `gorm:"primaryKey" json:"id"`
+	CivitaiModelID   int        `gorm:"uniqueIndex;not null" json:"civitai_model_id"`
+	SummaryText      string     `gorm:"type:text;not null" json:"summary_text"`
+	SummaryTextEn    string     `gorm:"type:text" json:"summary_text_en,omitempty"`
+	PersonaID        string     `gorm:"size:64" json:"persona_id,omitempty"`
 	IsHidden         bool       `gorm:"default:false" json:"is_hidden"`
 	HiddenAt         *time.Time `json:"hidden_at,omitempty"`
 	Status           string     `gorm:"size:32;default:pending" json:"status"`
 	SummarizedBy     uint       `gorm:"index;not null" json:"summarized_by"`
-	SummarizedByUser *User     `gorm:"foreignKey:SummarizedBy" json:"summarized_by_user,omitempty"`
-	SummarizedAt     time.Time `json:"summarized_at"`
+	SummarizedByUser *User      `gorm:"foreignKey:SummarizedBy" json:"summarized_by_user,omitempty"`
+	SummarizedAt     time.Time  `json:"summarized_at"`
 }
 
 func (ModelSummary) TableName() string {

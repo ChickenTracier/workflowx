@@ -114,13 +114,8 @@ export function useAPI() {
 	function getModelVersion(id: number) {
 		return get(`/models/versions/${id}`)
 	}
-  function downloadByURL(fileDownloadUrl: string) {
-    const token = tokenCookie.value
-    return $fetch<ApiResponse>(`${base}/models/download-url`, {
-      headers: { Authorization: `Bearer ${token}` },
-      params: { url: fileDownloadUrl },
-      onResponseError: throwApiError,
-    })
+  function getDownloadManifest(body: { model_id: number; version_id: number; file_id: number }) {
+    return post('/models/download-manifest', body)
   }
 
   // Workflows
@@ -184,7 +179,7 @@ export function useAPI() {
 	return {
 		register, login, me, verifyEmail, resendCode, updateSettings, updateProfile, getAltchaEnabled,
 		getUser, getUserWorkflows, getUserFavorites,
-		searchModels, getModel, getModelSummary, getModelVersion, downloadByURL,
+		searchModels, getModel, getModelSummary, getModelVersion, getDownloadManifest,
 		listWorkflows, getWorkflow, createWorkflow, updateWorkflow, deleteWorkflow,
 		likeWorkflow, unlikeWorkflow, starWorkflow, unstarWorkflow,
 		getComments, createComment, deleteComment,

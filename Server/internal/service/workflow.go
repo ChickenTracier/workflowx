@@ -44,6 +44,21 @@ func NewWorkflowService(
 }
 
 func (s *WorkflowService) Create(userID uint, title, description, workflowJSON, coverURL, category, tags string, isPublic bool, modelRefs []dto.CreateModelRefRequest) (*model.Workflow, error) {
+	for i := range modelRefs {
+		r := &modelRefs[i]
+		if r.CivitaiModelID <= 0 || r.CivitaiVersionID <= 0 || r.CivitaiFileID <= 0 {
+			return nil, fmt.Errorf("%w: incomplete model artifact identity", ErrInvalidCivitaiArtifact)
+		}
+		manifest, err := s.civitaiService.GetArtifactManifest(r.CivitaiModelID, r.CivitaiVersionID, r.CivitaiFileID)
+		if err != nil {
+			return nil, err
+		}
+		r.FileName = manifest.OriginalName
+		r.FolderKey = manifest.FolderKey
+		r.SHA256 = manifest.SHA256
+		r.ExpectedSizeBytes = manifest.SizeBytes
+	}
+
 	w := &model.Workflow{
 		UserID:       userID,
 		Title:        title,
@@ -62,14 +77,20 @@ func (s *WorkflowService) Create(userID uint, title, description, workflowJSON, 
 		refs := make([]model.ModelRef, len(modelRefs))
 		for i, r := range modelRefs {
 			refs[i] = model.ModelRef{
-				WorkflowID:       w.ID,
-				ModelName:        r.ModelName,
-				ModelType:        r.ModelType,
-				NodeID:           r.NodeID,
-				CivitaiModelID:   r.CivitaiModelID,
-				CivitaiVersionID: r.CivitaiVersionID,
-				DownloadURL:      r.DownloadURL,
-				PreviewURL:       r.PreviewURL,
+				WorkflowID:        w.ID,
+				ModelName:         r.ModelName,
+				ModelType:         r.ModelType,
+				NodeID:            r.NodeID,
+				CivitaiModelID:    r.CivitaiModelID,
+				CivitaiVersionID:  r.CivitaiVersionID,
+				CivitaiFileID:     r.CivitaiFileID,
+				FileName:          r.FileName,
+				WorkflowModelPath: r.WorkflowModelPath,
+				FolderKey:         r.FolderKey,
+				SHA256:            r.SHA256,
+				ExpectedSizeBytes: r.ExpectedSizeBytes,
+				DownloadURL:       r.DownloadURL,
+				PreviewURL:        r.PreviewURL,
 			}
 		}
 		if err := s.modelRefRepo.BatchCreate(refs); err != nil {
@@ -252,10 +273,10 @@ func (s *WorkflowService) extractModelRefs(workflowID uint, workflowJSON string)
 	refs := make([]model.ModelRef, 0, len(extracted))
 	for _, m := range extracted {
 		refs = append(refs, model.ModelRef{
-			WorkflowID: workflowID,
-			ModelName:  m.ModelName,
-			ModelType:  m.ModelType,
-			NodeID:     m.NodeID,
+			WorkflowID:  workflowID,
+			ModelName:   m.ModelName,
+			ModelType:   m.ModelType,
+			NodeID:      m.NodeID,
 			DownloadURL: fmt.Sprintf("https://civitai.com/models?query=%s", m.ModelName),
 		})
 	}

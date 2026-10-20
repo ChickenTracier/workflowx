@@ -1,4 +1,18 @@
 export default {
+  playground: {
+    title: 'Comfy Playground', canvas: 'Workflow editor', drafts: 'Local drafts', draftTitle: 'Draft title',
+    new: 'New', import: 'Import', export: 'Export JSON', exportAPI: 'Export API', publish: 'Publish', delete: 'Delete draft',
+    saved: 'Saved locally', saveFailed: 'Local save failed; export your workflow', restoreFailed: 'Draft restore failed; original storage is retained',
+    untitled: 'Untitled workflow', deleteConfirm: 'Delete this local draft?', backend: 'ComfyUI address',
+    ready: 'Ready', loading: 'Loading', notReady: 'Editor is not ready', requestTimeout: 'Editor request timed out',
+    invalidSnapshot: 'Invalid graph snapshot', invalidCatalog: 'Invalid node catalog', invalidWorkflow: 'Invalid workflow JSON', editorClosed: 'Editor closed',
+    chatHint: 'Describe a workflow, or select edit, explain, or diagnose. Connect ComfyUI to use its installed nodes and models.',
+    resetChat: 'New chat', you: 'You', action: 'Task', message: 'Message', messagePlaceholder: 'For example: create a text-to-image workflow at 512×512…',
+    send: 'Send', stop: 'Stop', stopped: 'Stopped', stopBeforeSwitch: 'Stop the current chat request first',
+    apply: 'Apply to canvas', applied: 'Applied to canvas', running: 'Running', completed: 'Execution completed', executionFailed: 'Execution failed',
+    actions: { generate: 'Generate workflow', edit: 'Edit current workflow', explain: 'Explain workflow', diagnose: 'Diagnose execution error' },
+    phase: { retrieving: 'Retrieving nodes…', session: 'Initializing dedicated persona…', generating: 'Generating response…', repairing: 'Validating and repairing…' },
+  },
   nav: {
     models: 'Models',
     workflows: 'Workflows',

@@ -9,15 +9,16 @@ import (
 )
 
 type Config struct {
-	Server    ServerConfig    `mapstructure:"server"`
-	DB        DBConfig        `mapstructure:"db"`
-	JWT       JWTConfig       `mapstructure:"jwt"`
-	Civitai   CivitaiConfig   `mapstructure:"civitai"`
-	Upload    UploadConfig    `mapstructure:"upload"`
-	SMTP      SMTPConfig      `mapstructure:"smtp"`
-	Altcha    AltchaConfig    `mapstructure:"altcha"`
-	Security  SecurityConfig  `mapstructure:"security"`
-	Astrbot   AstrbotConfig   `mapstructure:"astrbot"`
+	Server   ServerConfig   `mapstructure:"server"`
+	DB       DBConfig       `mapstructure:"db"`
+	JWT      JWTConfig      `mapstructure:"jwt"`
+	Civitai  CivitaiConfig  `mapstructure:"civitai"`
+	Upload   UploadConfig   `mapstructure:"upload"`
+	SMTP     SMTPConfig     `mapstructure:"smtp"`
+	Altcha   AltchaConfig   `mapstructure:"altcha"`
+	Security SecurityConfig `mapstructure:"security"`
+	Astrbot  AstrbotConfig  `mapstructure:"astrbot"`
+	ComfyGPT ComfyGPTConfig `mapstructure:"comfygpt"`
 }
 
 type ServerConfig struct {
@@ -56,15 +57,15 @@ type JWTConfig struct {
 }
 
 type CivitaiConfig struct {
-	BaseURL        string        `mapstructure:"base_url"`
-	Timeout        time.Duration `mapstructure:"timeout"`
-	ProxyURL       string        `mapstructure:"proxy_url"`
-	APIKey         string        `mapstructure:"api_key"`
-	CacheTTL       time.Duration `mapstructure:"cache_ttl"`
-	ImageCacheDir  string        `mapstructure:"image_cache_dir"`
-	EnableProxy    bool          `mapstructure:"enable_proxy"`
-	EnableCache    bool          `mapstructure:"enable_cache"`
-	EnableImageCache bool        `mapstructure:"enable_image_cache"`
+	BaseURL          string        `mapstructure:"base_url"`
+	Timeout          time.Duration `mapstructure:"timeout"`
+	ProxyURL         string        `mapstructure:"proxy_url"`
+	APIKey           string        `mapstructure:"api_key"`
+	CacheTTL         time.Duration `mapstructure:"cache_ttl"`
+	ImageCacheDir    string        `mapstructure:"image_cache_dir"`
+	EnableProxy      bool          `mapstructure:"enable_proxy"`
+	EnableCache      bool          `mapstructure:"enable_cache"`
+	EnableImageCache bool          `mapstructure:"enable_image_cache"`
 }
 
 type UploadConfig struct {
@@ -85,9 +86,9 @@ type SMTPConfig struct {
 }
 
 type AltchaConfig struct {
-	Enabled     bool   `mapstructure:"enabled"`
-	HMACSecret  string `mapstructure:"hmac_secret"`
-	Cost        int    `mapstructure:"cost"`
+	Enabled    bool   `mapstructure:"enabled"`
+	HMACSecret string `mapstructure:"hmac_secret"`
+	Cost       int    `mapstructure:"cost"`
 }
 
 type SecurityConfig struct {
@@ -100,6 +101,13 @@ type AstrbotConfig struct {
 	APIKey   string `mapstructure:"api_key"`
 	Username string `mapstructure:"username"`
 	Timeout  int    `mapstructure:"timeout"`
+}
+
+type ComfyGPTConfig struct {
+	EmbeddingBaseURL string `mapstructure:"embedding_base_url"`
+	EmbeddingModel   string `mapstructure:"embedding_model"`
+	EmbeddingTimeout int    `mapstructure:"embedding_timeout"`
+	EmbeddingFormat  string `mapstructure:"embedding_format"`
 }
 
 func Load(path string) (*Config, error) {

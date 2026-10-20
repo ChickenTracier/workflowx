@@ -2,6 +2,7 @@ import { cp } from 'node:fs/promises'
 
 export default defineNuxtConfig({
   compatibilityDate: '2026-06-13',
+  typescript: { tsConfig: { compilerOptions: { allowImportingTsExtensions: true } } },
   devtools: { enabled: true },
   modules: ['@nuxt/ui'],
   css: ['~/assets/css/main.css'],

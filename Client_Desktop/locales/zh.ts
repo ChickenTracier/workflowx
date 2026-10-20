@@ -1,4 +1,18 @@
 export default {
+  playground: {
+    title: 'Comfy Playground', canvas: '工作流编辑画布', drafts: '本地草稿', draftTitle: '草稿标题',
+    new: '新建', import: '导入', export: '导出 JSON', exportAPI: '导出 API', publish: '发布', delete: '删除草稿',
+    saved: '本地已保存', saveFailed: '本地保存失败，请导出工作流', restoreFailed: '草稿恢复失败，原存储仍保留',
+    untitled: '未命名工作流', deleteConfirm: '确定删除当前本地草稿？', backend: 'ComfyUI 地址',
+    ready: '就绪', loading: '加载中', notReady: '编辑器尚未就绪', requestTimeout: '编辑器请求超时',
+    invalidSnapshot: '编辑器返回了无效的图快照', invalidCatalog: '节点目录无效', invalidWorkflow: '工作流 JSON 无效', editorClosed: '编辑器已关闭',
+    chatHint: '描述需要的工作流，或选择修改、解释、排错。连接 ComfyUI 后可以使用实际节点与模型。',
+    resetChat: '新对话', you: '你', action: '任务类型', message: '消息', messagePlaceholder: '例如：创建一个文生图工作流，尺寸 512×512…',
+    send: '发送', stop: '停止', stopped: '已停止', stopBeforeSwitch: '请先停止当前对话请求',
+    apply: '应用到画布', applied: '已应用到画布', running: '执行中', completed: '执行完成', executionFailed: '执行失败',
+    actions: { generate: '生成工作流', edit: '修改当前工作流', explain: '解释工作流', diagnose: '分析执行错误' },
+    phase: { retrieving: '检索节点中…', session: '初始化专用 Persona…', generating: '生成响应中…', repairing: '校验并修正中…' },
+  },
   nav: {
     models: '模型',
     workflows: '工作流',

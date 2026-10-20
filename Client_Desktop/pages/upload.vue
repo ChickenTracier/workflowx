@@ -213,7 +213,19 @@ interface DetectedModel {
 const detectedModels = ref<DetectedModel[]>([])
 
 onMounted(() => {
-  if (!useCookie('token').value) navigateTo('/login')
+  if (!useCookie('token').value) { navigateTo('/login?redirect=/upload'); return }
+  const saved = sessionStorage.getItem('WorkflowX.Playground.publish')
+  if (saved) {
+    try {
+      const draft = JSON.parse(saved)
+      const json = JSON.stringify(draft.workflow)
+      jsonContent.value = json
+      jsonFile.value = new File([json], 'playground.json', { type: 'application/json' })
+      detectedModels.value = parseJsonModels(json)
+      title.value = draft.title || ''
+      sessionStorage.removeItem('WorkflowX.Playground.publish')
+    } catch { toast.error(t('playground.invalidWorkflow')) }
+  }
 })
 
 function parseJsonModels(json: string): DetectedModel[] {

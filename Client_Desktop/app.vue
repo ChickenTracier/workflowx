@@ -2,10 +2,10 @@
   <UApp>
     <div class="min-h-screen bg-default text-highlighted">
       <NavBar />
-      <main class="relative mx-auto min-h-[calc(100vh-9rem)] max-w-7xl px-4 py-8">
+      <main :class="route.path === '/playground' ? 'relative p-2 sm:p-3' : 'relative mx-auto min-h-[calc(100vh-9rem)] max-w-7xl px-4 py-8'">
         <NuxtPage />
       </main>
-      <footer class="border-t border-default">
+      <footer v-if="route.path !== '/playground'" class="border-t border-default">
         <div class="mx-auto flex max-w-7xl flex-col gap-4 px-4 py-8 text-sm text-muted sm:flex-row sm:items-center sm:justify-between">
           <span class="font-medium text-default">WorkflowX</span>
           <nav class="flex flex-wrap gap-x-5 gap-y-2" aria-label="Footer navigation">
@@ -24,6 +24,7 @@
 import { useLocale } from '~/composables/useLocale'
 
 const { initLocale } = useLocale()
+const route = useRoute()
 onMounted(initLocale)
 useHead({
   title: 'WorkflowX - ComfyUI Workflow Sharing',

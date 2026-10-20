@@ -63,3 +63,9 @@ astrbot:
   api_key: ""
   username: "workflowx-admin"
   timeout: 60
+
+comfygpt:
+  embedding_base_url: ""
+  embedding_model: "bge-m3"
+  embedding_timeout: 120
+  embedding_format: "openai"

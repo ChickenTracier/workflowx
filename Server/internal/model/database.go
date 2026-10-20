@@ -44,5 +44,6 @@ func AutoMigrate(db *gorm.DB) error {
 		&VerificationCode{},
 		&ModelBlock{},
 		&ModelSummary{},
+		&ComfyGPTSettings{},
 	)
 }

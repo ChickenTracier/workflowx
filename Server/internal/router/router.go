@@ -78,6 +78,7 @@ func Setup(cfg *config.Config, db *gorm.DB, cacheDB *gorm.DB, configPath string)
 		astrbotSvc = service.NewAstrbotService(cfg.Astrbot)
 	}
 	adminHandler := handler.NewAdminHandler(userRepo, workflowRepo, modelBlockRepo, modelSummaryRepo, civitaiService, astrbotSvc)
+	comfyGPTHandler := handler.NewComfyGPTHandler(service.NewComfyGPTService(repository.NewComfyGPTRepo(db), astrbotSvc, service.NewEmbeddingService(cfg.ComfyGPT)))
 	publicSummaryHandler := handler.NewPublicSummaryHandler(modelSummaryRepo)
 
 	if configPath != "" {
@@ -166,6 +167,7 @@ func Setup(cfg *config.Config, db *gorm.DB, cacheDB *gorm.DB, configPath string)
 		{
 			authed.POST("/upload", uploadHandler.Upload)
 			authed.POST("/models/download-manifest", civitaiHandler.DownloadManifest)
+			authed.POST("/comfygpt/chat", comfyGPTHandler.Chat)
 
 			authed.POST("/workflows", workflowHandler.Create)
 			authed.PUT("/workflows/:id", workflowHandler.Update)
@@ -205,6 +207,10 @@ func Setup(cfg *config.Config, db *gorm.DB, cacheDB *gorm.DB, configPath string)
 
 			admin.GET("/astrbot/configs", adminHandler.ListAstrbotConfigs)
 			admin.GET("/astrbot/personas", adminHandler.ListAstrbotPersonas)
+			admin.GET("/comfygpt/settings", comfyGPTHandler.GetSettings)
+			admin.PUT("/comfygpt/settings", comfyGPTHandler.SaveSettings)
+			admin.GET("/comfygpt/status", comfyGPTHandler.Status)
+			admin.POST("/comfygpt/test", comfyGPTHandler.Test)
 		}
 	}
 
@@ -227,6 +233,13 @@ func Setup(cfg *config.Config, db *gorm.DB, cacheDB *gorm.DB, configPath string)
 			return
 		}
 		file := c.Param("filepath")
+		if (file == "/" || file == "/index.html") && handler.EmbeddedIndex(c, filepath.Join(absPreviewDir, "static")) {
+			return
+		}
+		if strings.HasPrefix(file, "/remote/") {
+			handler.PlaygroundResource(c, file)
+			return
+		}
 
 		if strings.HasPrefix(file, "/minimal") {
 			if file == "/minimal" {

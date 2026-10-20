@@ -3,6 +3,7 @@ package service
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -81,8 +82,8 @@ func (s *AstrbotService) ListPersonas() ([]PersonaInfo, error) {
 	}
 
 	var resp struct {
-		Status string         `json:"status"`
-		Data   []PersonaInfo  `json:"data"`
+		Status string        `json:"status"`
+		Data   []PersonaInfo `json:"data"`
 	}
 	if err := json.Unmarshal(body, &resp); err != nil {
 		return nil, err
@@ -97,6 +98,106 @@ type sseEvent struct {
 	Type      string `json:"type"`
 	Data      string `json:"data"`
 	SessionID string `json:"session_id"`
+}
+
+type AstrbotEvent = sseEvent
+
+func (s *AstrbotService) ChatStream(ctx context.Context, payload ChatRequest, receive func(AstrbotEvent) error) error {
+	body, err := json.Marshal(payload)
+	if err != nil {
+		return err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, s.baseURL+"/api/v1/chat", bytes.NewReader(body))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "text/event-stream")
+	if s.apiKey != "" {
+		req.Header.Set("Authorization", "Bearer "+s.apiKey)
+	}
+	resp, err := s.client.Do(req)
+	if err != nil {
+		return fmt.Errorf("astrbot request failed: %w", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= 400 || strings.Contains(resp.Header.Get("Content-Type"), "application/json") {
+		data, _ := io.ReadAll(io.LimitReader(resp.Body, 8192))
+		var problem struct {
+			Message string `json:"message"`
+		}
+		_ = json.Unmarshal(data, &problem)
+		if problem.Message == "" {
+			problem.Message = string(data)
+		}
+		return fmt.Errorf("astrbot api error %d: %s", resp.StatusCode, problem.Message)
+	}
+	scanner := bufio.NewScanner(resp.Body)
+	scanner.Buffer(make([]byte, 8192), 4<<20)
+	var data []string
+	var eventName string
+	dispatch := func() error {
+		if len(data) == 0 {
+			eventName = ""
+			return nil
+		}
+		var event AstrbotEvent
+		err := json.Unmarshal([]byte(strings.Join(data, "\n")), &event)
+		data = nil
+		if err != nil {
+			return fmt.Errorf("invalid AstrBot SSE event: %w", err)
+		}
+		if event.Type == "" {
+			event.Type = eventName
+		}
+		eventName = ""
+		if event.Type == "error" {
+			return fmt.Errorf("astrbot: %s", event.Data)
+		}
+		return receive(event)
+	}
+	for scanner.Scan() {
+		line := scanner.Text()
+		if line == "" {
+			if err := dispatch(); err != nil {
+				return err
+			}
+		} else if value, ok := strings.CutPrefix(line, "data:"); ok {
+			value = strings.TrimPrefix(value, " ")
+			if value == "[DONE]" {
+				return dispatch()
+			}
+			data = append(data, value)
+		} else if value, ok := strings.CutPrefix(line, "event:"); ok {
+			eventName = strings.TrimSpace(value)
+		}
+	}
+	if err := scanner.Err(); err != nil {
+		return err
+	}
+	return dispatch()
+}
+
+func (s *AstrbotService) NewPersonaSession(ctx context.Context, username, configID, configName, personaID string) (string, error) {
+	request := ChatRequest{Username: username, ConfigID: configID, ConfigName: configName, Message: "/new"}
+	var sessionID string
+	if err := s.ChatStream(ctx, request, func(event AstrbotEvent) error {
+		if event.SessionID != "" {
+			sessionID = event.SessionID
+		}
+		return nil
+	}); err != nil {
+		return "", err
+	}
+	if sessionID == "" {
+		return "", fmt.Errorf("AstrBot did not return a session_id")
+	}
+	request.SessionID = sessionID
+	request.Message = "persona " + personaID
+	if err := s.ChatStream(ctx, request, func(event AstrbotEvent) error { return nil }); err != nil {
+		return "", err
+	}
+	return sessionID, nil
 }
 
 func (s *AstrbotService) doGet(path string) ([]byte, error) {
@@ -257,10 +358,10 @@ func (s *AstrbotService) Chat(username, sessionID, message, configID, configName
 	body, err := s.doPostReadSSE("/api/v1/chat", ChatRequest{
 		Username:        username,
 		Message:         message,
-		SessionID:        sessionID,
-		ConfigID:         configID,
-		ConfigName:       configName,
-		EnableStreaming:  false,
+		SessionID:       sessionID,
+		ConfigID:        configID,
+		ConfigName:      configName,
+		EnableStreaming: false,
 	})
 	if err != nil {
 		return "", err
@@ -272,9 +373,9 @@ func (s *AstrbotService) ChatRaw(username, sessionID, message, configID, configN
 	return s.doPostReadSSE("/api/v1/chat", ChatRequest{
 		Username:        username,
 		Message:         message,
-		SessionID:        sessionID,
-		ConfigID:         configID,
-		ConfigName:       configName,
-		EnableStreaming:  false,
+		SessionID:       sessionID,
+		ConfigID:        configID,
+		ConfigName:      configName,
+		EnableStreaming: false,
 	})
 }

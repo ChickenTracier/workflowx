@@ -129,6 +129,28 @@ node .output/server/index.mjs
 
 ## Configuration
 
+### Comfy Playground and ComfyGPT
+
+- User editor: `/playground`. Supports local drafts, GUI/API JSON import/export, publishing through the upload form, and the existing Direct/Proxy ComfyUI connection.
+- Admin: `/comfygpt`. Bind an existing AstrBot configuration profile and a dedicated persona, then enable ComfyGPT. The test button uses a separate conversation.
+- AstrBot uses the existing `astrbot.*` connection. ComfyGPT creates isolated identities/sessions and uses the repository's `/new` followed by `persona <id>` protocol.
+- CPU embedding is an independently configured HTTP service. No local model runtime is started automatically. Set `comfygpt.embedding_base_url`, `embedding_model`, and `embedding_format` (`openai` or `ollama`) in `Server/config.yaml`; restart the Go backend after infrastructure configuration changes.
+- `openai` uses `/v1/embeddings` (or `/embeddings` when the base URL already ends in `/v1`). `ollama` uses `/api/embed` with `num_gpu: 0`.
+- Go AutoMigrate creates `comfygpt_settings`. User chat requires JWT; settings, status and test endpoints require admin privileges.
+- Graph edits are revision- and draft-bound, validated, applied as one undoable transaction, and rolled back on failure. Generated workflows are editable proposals rather than automatic execution.
+- Build the customized frontend and replace `Server/preview/static` with the entire fresh `frontend/dist` directory. The customized editor now uses frontend **1.57.0**. Local ComfyUI source was updated to **0.39.0**, with its pinned frontend package **1.53.10**; local runtime execution is left to the user.
+
+Checks:
+
+```powershell
+# Go: mocked AstrBot/embedding, graph validation, stream cancellation, module identity
+go test ./...
+# Client: isolated draft persistence and streaming decoder
+node --experimental-strip-types --test tests/playground.test.ts
+# Customized frontend: bridge, graph transactions, and internal routing
+pnpm test:unit src/base/previewBridge.test.ts src/platform/playground/graph.test.ts src/scripts/api.folderPaths.test.ts src/platform/missingModel/composables/useMissingModelInteractions.test.ts
+```
+
 ### `Server/config.yaml`
 
 | Section | Key | Description |

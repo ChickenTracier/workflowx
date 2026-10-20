@@ -59,6 +59,7 @@ const avatarSrc = computed(() => {
 const navItems = computed<DropdownMenuItem[]>(() => [
   { label: t('nav.models'), icon: 'i-lucide-box', to: '/models' },
   { label: t('nav.workflows'), icon: 'i-lucide-workflow', to: '/workflows' },
+  { label: t('playground.title'), icon: 'i-lucide-panels-top-left', to: '/playground' },
   { label: 'Docs', icon: 'i-lucide-book-open', to: '/docs/' },
   { label: 'Dev', icon: 'i-lucide-code-xml', to: '/dev/' },
 ])

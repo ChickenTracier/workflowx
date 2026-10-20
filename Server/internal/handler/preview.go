@@ -94,16 +94,34 @@ func ProxyToBackend(c *gin.Context) {
 func PreviewWorkflow(c *gin.Context) {
 	b64 := c.Query("data")
 	backend := c.Query("backend")
+	playground := c.Query("mode") == "playground"
 
 	jsonBytes, err := base64.StdEncoding.DecodeString(b64)
+	if playground && b64 == "" {
+		jsonBytes = []byte(`{"last_node_id":0,"last_link_id":0,"nodes":[],"links":[],"groups":[],"version":0.4}`)
+		err = nil
+	}
 	if err != nil {
 		c.String(http.StatusBadRequest, "invalid preview data")
+		return
+	}
+	var workflow any
+	if err := json.Unmarshal(jsonBytes, &workflow); err != nil {
+		c.String(http.StatusBadRequest, "invalid workflow JSON")
+		return
+	}
+	jsonBytes, err = json.Marshal(workflow)
+	if err != nil {
+		c.String(http.StatusBadRequest, "invalid workflow JSON")
 		return
 	}
 
 	backendJSON, _ := json.Marshal(backend)
 
 	previewSrc := "/preview/?preview=1"
+	if playground {
+		previewSrc = "/preview/?playground=1"
+	}
 	if backend != "" {
 		previewSrc += "&__backend=" + url.QueryEscape(backend)
 	}
@@ -175,7 +193,7 @@ window.addEventListener('message', function(event) {
 
   if (event.source === window.parent && event.origin === parentOrigin) {
     if (message.type !== 'workflow-preview/request' || typeof message.requestId !== 'string' || !message.requestId) return
-    if (message.action !== 'refreshMissingModels' && message.action !== 'applyInstalledModel') return
+    if (!['refreshMissingModels','applyInstalledModel','getGraphSnapshot','getNodeCatalog','loadWorkflow','applyGraphOperations','applyWorkflow'].includes(message.action)) return
     if (pendingRequests.has(message.requestId)) return
     pendingRequests.add(message.requestId)
     iframe.contentWindow.postMessage(message, window.location.origin)
@@ -186,6 +204,10 @@ window.addEventListener('message', function(event) {
   if (message.type === 'workflow-preview/ready') {
     bridgeReady = true
     announceBridgeReady()
+    return
+  }
+  if (message.type === 'workflow-preview/event') {
+    if (parentOrigin && window.parent !== window) window.parent.postMessage(message, parentOrigin)
     return
   }
   if (message.type !== 'workflow-preview/response' || typeof message.requestId !== 'string' || !pendingRequests.has(message.requestId)) return
@@ -379,10 +401,10 @@ function inject() {
     var w = iframe.contentWindow
     if (!w || !w.document) { retry(); return }
     if (!w.app) { retry(); return }
-    if (typeof w.app.loadGraphData !== 'function') { retry(); return }
+    if (typeof w.app.loadGraphData !== 'function' || !w.app.isGraphReady) { retry(); return }
 
     console.log('[preview] inject: graph ready, loading graph data')
-    Promise.resolve(w.app.loadGraphData(JSON.parse(JSON.stringify(data)))).then(function() {
+    Promise.resolve(w.app.isApiJson(data) ? w.app.loadApiJson(data, 'WorkflowX.json') : w.app.loadGraphData(JSON.parse(JSON.stringify(data)))).then(function() {
       injected = true
       if (backend) connected = true
       iframe.style.display = 'block'

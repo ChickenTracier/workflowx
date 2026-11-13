@@ -17,8 +17,39 @@ import (
 )
 
 type ChatMessage struct {
-	Role    string `json:"role"`
-	Content string `json:"content"`
+	Role       string     `json:"role"`
+	Content    string     `json:"content,omitempty"`
+	ToolCalls  []ToolCall `json:"tool_calls,omitempty"`
+	ToolCallID string     `json:"tool_call_id,omitempty"`
+	Name       string     `json:"name,omitempty"`
+}
+
+type ToolDefinition struct {
+	Type     string                 `json:"type"`
+	Function ToolFunctionDefinition `json:"function"`
+}
+
+type ToolFunctionDefinition struct {
+	Name        string         `json:"name"`
+	Description string         `json:"description"`
+	Parameters  map[string]any `json:"parameters"`
+}
+
+type ToolCall struct {
+	ID       string           `json:"id"`
+	Type     string           `json:"type"`
+	Function ToolCallFunction `json:"function"`
+}
+
+type ToolCallFunction struct {
+	Name      string `json:"name"`
+	Arguments string `json:"arguments"`
+}
+
+type LLMEvent struct {
+	Type string    `json:"type"`
+	Text string    `json:"text,omitempty"`
+	Call *ToolCall `json:"call,omitempty"`
 }
 
 type LLMService struct {
@@ -106,7 +137,7 @@ func (s *LLMService) Complete(ctx context.Context, messages []ChatMessage, model
 	if err := s.ready(); err != nil {
 		return "", err
 	}
-	resp, err := s.request(ctx, messages, model, false)
+	resp, err := s.request(ctx, messages, model, false, nil)
 	if err != nil {
 		return "", err
 	}
@@ -130,83 +161,156 @@ func (s *LLMService) Complete(ctx context.Context, messages []ChatMessage, model
 }
 
 func (s *LLMService) Stream(ctx context.Context, messages []ChatMessage, model string, emit func(string) error) (string, error) {
+	answer, _, _, err := s.StreamWithTools(ctx, messages, model, nil, func(event LLMEvent) error {
+		if event.Type == "text" && emit != nil {
+			return emit(event.Text)
+		}
+		return nil
+	})
+	return answer, err
+}
+
+func (s *LLMService) StreamWithTools(ctx context.Context, messages []ChatMessage, model string, tools []ToolDefinition, emit func(LLMEvent) error) (string, string, []ToolCall, error) {
 	if err := s.ready(); err != nil {
-		return "", err
+		return "", "", nil, err
 	}
-	resp, err := s.request(ctx, messages, model, true)
+	resp, err := s.request(ctx, messages, model, true, tools)
 	if err != nil {
-		return "", err
+		return "", "", nil, err
 	}
 	defer resp.Body.Close()
+	var answer, thinking string
+	toolCalls := map[int]*ToolCall{}
 	if !strings.Contains(strings.ToLower(resp.Header.Get("Content-Type")), "text/event-stream") {
 		var response chatResponse
 		if err := json.NewDecoder(io.LimitReader(resp.Body, 32<<20)).Decode(&response); err != nil {
-			return "", fmt.Errorf("LLM returned invalid JSON: %w", err)
+			return "", "", nil, fmt.Errorf("LLM returned invalid JSON: %w", err)
 		}
 		if response.Error != nil && response.Error.Message != "" {
-			return "", fmt.Errorf("LLM: %s", response.Error.Message)
+			return "", "", nil, fmt.Errorf("LLM: %s", response.Error.Message)
 		}
 		for _, choice := range response.Choices {
-			if text := contentText(choice.Message.Content); text != "" {
-				if emit != nil {
-					if err := emit(text); err != nil {
-						return "", err
-					}
+			answer = mergeText(answer, contentText(choice.Message.Content))
+			thinking = mergeText(thinking, choice.Message.ReasoningContent+choice.Message.Reasoning)
+			mergeToolCalls(toolCalls, choice.Message.ToolCalls)
+			if answer != "" && emit != nil {
+				if err := emit(LLMEvent{Type: "text", Text: answer}); err != nil {
+					return "", "", nil, err
 				}
-				return text, nil
 			}
 		}
-		return "", fmt.Errorf("LLM returned no text")
-	}
-	scanner := bufio.NewScanner(resp.Body)
-	scanner.Buffer(make([]byte, 8192), 4<<20)
-	var answer string
-	for scanner.Scan() {
-		line := scanner.Text()
-		if !strings.HasPrefix(line, "data:") {
-			continue
-		}
-		value := strings.TrimSpace(strings.TrimPrefix(line, "data:"))
-		if value == "" {
-			continue
-		}
-		if value == "[DONE]" {
-			break
-		}
-		var event chatResponse
-		if err := json.Unmarshal([]byte(value), &event); err != nil {
-			return "", fmt.Errorf("invalid LLM SSE event: %w", err)
-		}
-		if event.Error != nil && event.Error.Message != "" {
-			return "", fmt.Errorf("LLM: %s", event.Error.Message)
-		}
-		for _, choice := range event.Choices {
-			chunk := contentText(choice.Delta.Content)
-			if chunk == "" {
-				chunk = contentText(choice.Message.Content)
-			}
-			if chunk == "" {
+	} else {
+		scanner := bufio.NewScanner(resp.Body)
+		scanner.Buffer(make([]byte, 8192), 4<<20)
+		for scanner.Scan() {
+			line := scanner.Text()
+			if !strings.HasPrefix(line, "data:") {
 				continue
 			}
-			if strings.HasPrefix(chunk, answer) {
-				answer = chunk
-			} else {
-				answer += chunk
+			value := strings.TrimSpace(strings.TrimPrefix(line, "data:"))
+			if value == "" {
+				continue
 			}
-			if emit != nil {
-				if err := emit(answer); err != nil {
-					return "", err
+			if value == "[DONE]" {
+				break
+			}
+			var event chatResponse
+			if err := json.Unmarshal([]byte(value), &event); err != nil {
+				return "", "", nil, fmt.Errorf("invalid LLM SSE event: %w", err)
+			}
+			if event.Error != nil && event.Error.Message != "" {
+				return "", "", nil, fmt.Errorf("LLM: %s", event.Error.Message)
+			}
+			for _, choice := range event.Choices {
+				reasoning := choice.Delta.ReasoningContent
+				if reasoning == "" {
+					reasoning = choice.Delta.Reasoning
+				}
+				if reasoning != "" {
+					thinking = mergeText(thinking, reasoning)
+					if emit != nil {
+						if err := emit(LLMEvent{Type: "thinking", Text: thinking}); err != nil {
+							return "", "", nil, err
+						}
+					}
+				}
+				mergeToolCalls(toolCalls, choice.Delta.ToolCalls)
+				mergeToolCalls(toolCalls, choice.Message.ToolCalls)
+				chunk := contentText(choice.Delta.Content)
+				if chunk == "" {
+					chunk = contentText(choice.Message.Content)
+				}
+				if chunk != "" {
+					answer = mergeText(answer, chunk)
+					if emit != nil {
+						if err := emit(LLMEvent{Type: "text", Text: answer}); err != nil {
+							return "", "", nil, err
+						}
+					}
 				}
 			}
 		}
+		if err := scanner.Err(); err != nil {
+			return "", "", nil, err
+		}
 	}
-	if err := scanner.Err(); err != nil {
-		return "", err
+	calls := make([]ToolCall, 0, len(toolCalls))
+	for index := 0; index < len(toolCalls); index++ {
+		if call, ok := toolCalls[index]; ok {
+			if call.ID == "" {
+				call.ID = fmt.Sprintf("call_%d", index)
+			}
+			calls = append(calls, *call)
+		}
 	}
-	if strings.TrimSpace(answer) == "" {
-		return "", fmt.Errorf("LLM returned no text")
+	if strings.TrimSpace(answer) == "" && len(calls) == 0 {
+		return "", "", nil, fmt.Errorf("LLM returned no text")
 	}
-	return answer, nil
+	return answer, thinking, calls, nil
+}
+
+func mergeText(current, chunk string) string {
+	if chunk == "" {
+		return current
+	}
+	if strings.HasPrefix(chunk, current) {
+		return chunk
+	}
+	return current + chunk
+}
+
+func mergeToolCalls(target map[int]*ToolCall, deltas []chatToolCall) {
+	for _, delta := range deltas {
+		index := delta.Index
+		if index < 0 {
+			index = len(target)
+		}
+		call, ok := target[index]
+		if !ok {
+			call = &ToolCall{Type: delta.Type}
+			target[index] = call
+		}
+		if delta.ID != "" {
+			call.ID = delta.ID
+		}
+		if delta.Type != "" {
+			call.Type = delta.Type
+		}
+		if delta.Function.Name != "" {
+			if strings.HasPrefix(delta.Function.Name, call.Function.Name) {
+				call.Function.Name = delta.Function.Name
+			} else {
+				call.Function.Name += delta.Function.Name
+			}
+		}
+		if delta.Function.Arguments != "" {
+			if strings.HasPrefix(delta.Function.Arguments, call.Function.Arguments) {
+				call.Function.Arguments = delta.Function.Arguments
+			} else {
+				call.Function.Arguments += delta.Function.Arguments
+			}
+		}
+	}
 }
 
 func (s *LLMService) ready() error {
@@ -219,11 +323,15 @@ func (s *LLMService) ready() error {
 	return nil
 }
 
-func (s *LLMService) request(ctx context.Context, messages []ChatMessage, model string, stream bool) (*http.Response, error) {
+func (s *LLMService) request(ctx context.Context, messages []ChatMessage, model string, stream bool, tools []ToolDefinition) (*http.Response, error) {
 	if model == "" {
 		model = s.model
 	}
 	payload := map[string]any{"model": model, "messages": messages, "stream": stream}
+	if len(tools) > 0 {
+		payload["tools"] = tools
+		payload["tool_choice"] = "auto"
+	}
 	encoded, err := json.Marshal(payload)
 	if err != nil {
 		return nil, err
@@ -273,14 +381,28 @@ type chatResponse struct {
 		Message string `json:"message"`
 	} `json:"error"`
 	Choices []struct {
-		Text    string `json:"text"`
-		Message struct {
-			Content any `json:"content"`
-		} `json:"message"`
-		Delta struct {
-			Content any `json:"content"`
-		} `json:"delta"`
+		Text         string              `json:"text"`
+		FinishReason string              `json:"finish_reason"`
+		Message      chatResponseMessage `json:"message"`
+		Delta        chatResponseMessage `json:"delta"`
 	} `json:"choices"`
+}
+
+type chatResponseMessage struct {
+	Content          any            `json:"content"`
+	ReasoningContent string         `json:"reasoning_content"`
+	Reasoning        string         `json:"reasoning"`
+	ToolCalls        []chatToolCall `json:"tool_calls"`
+}
+
+type chatToolCall struct {
+	Index    int    `json:"index"`
+	ID       string `json:"id"`
+	Type     string `json:"type"`
+	Function struct {
+		Name      string `json:"name"`
+		Arguments string `json:"arguments"`
+	} `json:"function"`
 }
 
 func contentText(value any) string {

@@ -33,6 +33,16 @@ export interface GraphOperation {
   input?: string
 }
 
+export interface MissingModel {
+  civitai_model_id?: number
+  name: string
+  type?: string
+  base_model?: string
+  file_name?: string
+  download_url?: string
+  reason: string
+}
+
 export interface GPTProposal {
   action: string
   base_revision: string
@@ -40,11 +50,41 @@ export interface GPTProposal {
   workflow?: Record<string, PromptNode>
   operations?: GraphOperation[]
   diagnostics?: { severity: string; node_id?: string; widget_name?: string; message: string }[]
+  missing_models?: MissingModel[]
 }
 
 export interface ChatMessage {
   role: 'user' | 'assistant'
   content: string
+  thinking?: string
+  tool_calls?: string
+  tool_result?: string
+  proposal?: string
+}
+
+export interface ConversationSummary {
+  id: string
+  draft_id: string
+  title: string
+  updated_at: string
+  last_message_at: string
+}
+
+export interface ConversationMessage {
+  id: number
+  role: string
+  content: string
+  thinking?: string
+  tool_calls?: string
+  tool_result?: string
+  proposal?: string
+  status: string
+  error?: string
+  created_at: string
+}
+
+export interface ConversationDetail extends ConversationSummary {
+  messages: ConversationMessage[]
 }
 
 export interface PlaygroundDraft {

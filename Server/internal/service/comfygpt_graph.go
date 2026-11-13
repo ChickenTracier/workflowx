@@ -56,7 +56,7 @@ func compatiblePorts(output, input string) bool {
 	return input == "COMBO" && output == "STRING"
 }
 
-func validatePrompt(prompt map[string]dto.ComfyPromptNode, catalog map[string]dto.ComfyNodeDefinition) []dto.ComfyDiagnostic {
+func validatePrompt(prompt map[string]dto.ComfyPromptNode, catalog map[string]dto.ComfyNodeDefinition, allowedMissing map[string]bool) []dto.ComfyDiagnostic {
 	var diagnostics []dto.ComfyDiagnostic
 	add := func(severity, id, input, message string) {
 		diagnostics = append(diagnostics, dto.ComfyDiagnostic{Severity: severity, NodeID: id, WidgetName: input, Message: message})
@@ -139,7 +139,12 @@ func validatePrompt(prompt map[string]dto.ComfyPromptNode, catalog map[string]dt
 						}
 					}
 					if !found {
-						add("error", id, name, "Value is not available in the connected ComfyUI")
+						missingKey := strings.ToLower(fmt.Sprint(value))
+						if allowedMissing[missingKey] {
+							add("warning", id, name, "Model is not installed; install it before applying this proposal")
+						} else {
+							add("error", id, name, "Value is not available in the connected ComfyUI")
+						}
 					}
 				}
 			}
@@ -256,7 +261,16 @@ func validateProposal(request dto.ComfyGPTRequest, proposal *dto.ComfyGPTProposa
 			return err
 		}
 	}
-	proposal.Diagnostics = append(proposal.Diagnostics, validatePrompt(prompt, request.Catalog)...)
+	allowedMissing := map[string]bool{}
+	for _, missing := range proposal.MissingModels {
+		if missing.FileName != "" {
+			allowedMissing[strings.ToLower(missing.FileName)] = true
+		}
+		if missing.Name != "" {
+			allowedMissing[strings.ToLower(missing.Name)] = true
+		}
+	}
+	proposal.Diagnostics = append(proposal.Diagnostics, validatePrompt(prompt, request.Catalog, allowedMissing)...)
 	var problems []string
 	for _, diagnostic := range proposal.Diagnostics {
 		if diagnostic.Severity == "error" {

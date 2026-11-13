@@ -1,5 +1,22 @@
 # 更新日志
 
+## Unreleased — 模型感知的 ComfyGPT
+
+### ComfyGPT
+
+- 新增 Civitai 在线模型目录、本地缓存、AI 摘要、热度排序和可选的摘要 embedding
+- 新增原生 Chat Completions 工具调用：模型/LoRA 搜索、模型详情、已安装模型列表、文件名解析；不支持工具的服务商自动降级为 prompt 检索
+- Proposal 可以声明缺失模型和下载链接；仍可查看，但安装前禁止 Apply
+- 新增服务端对话历史：列表、打开、重命名、删除、继续对话；本地草稿继续作为缓存
+- 流式输出新增 reasoning/thinking 和 tool call 事件；reasoning 与工具轨迹会保存，便于回看
+
+### 升级注意
+
+- AutoMigrate 会创建 `model_catalog`、`model_embeddings`、`conversations` 和 `conversation_messages`
+- 按需生成的模型摘要保存在目录表；已有 Admin 摘要仍兼容
+- 搜索工具会调用 Civitai，可能受速率限制；优先使用缓存和本地结果
+- 工具调用是运行时可选能力；如果当前 Chat Completions 服务商拒绝 tools，会自动无工具重试
+
 ## v0.9.0 — OpenAI Chat Completions 与 Playground 修复
 
 ### 破坏性变更

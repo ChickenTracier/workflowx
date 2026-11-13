@@ -137,7 +137,10 @@ node .output/server/index.mjs
 - Personas are files: `Server/configurations/persona.md` for model summaries and `Server/configurations/comfygpt.md` for Playground. Paths are relative to `config.yaml`.
 - Embedding uses an OpenAI-compatible cloud API. Set `comfygpt.embedding_base_url`, `embedding_model`, and `embedding_api_key` in `Server/config.yaml`; `COMFYGPT_EMBEDDING_API_KEY` overrides the key. No local model runtime or Ollama service is used.
 - Embedding uses `/v1/embeddings` when the base URL is a host or ends in `/v1`; a base URL already ending in `/v1/embeddings` is used as-is.
-- Go AutoMigrate creates `comfygpt_settings`. User chat requires JWT; settings, status and test endpoints require admin privileges.
+- ComfyGPT can call model tools backed by Civitai search, local model summaries, popularity ranking, and installed-model matching. Unsupported providers automatically fall back to prompt retrieval.
+- Missing models remain visible in proposals with download links, but Apply is blocked until the files are installed.
+- Conversations, reasoning traces, tool calls, and proposals are stored server-side in `conversations` and `conversation_messages`; local drafts remain a cache.
+- Go AutoMigrate creates `comfygpt_settings`, `model_catalog`, `model_embeddings`, `conversations`, and `conversation_messages`. User chat requires JWT; settings, status and test endpoints require admin privileges.
 - Graph edits are revision- and draft-bound, validated, applied as one undoable transaction, and rolled back on failure. Generated workflows are editable proposals rather than automatic execution.
 - Build the customized frontend and replace `Server/preview/static` with the entire fresh `frontend/dist` directory. The customized editor now uses frontend **1.57.0**. Local ComfyUI source was updated to **0.39.0**, with its pinned frontend package **1.53.10**; local runtime execution is left to the user.
 

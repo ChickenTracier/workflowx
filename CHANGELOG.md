@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased — Model-aware ComfyGPT
+
+### ComfyGPT
+
+- Added an online Civitai model catalog with local caching, AI summaries, popularity ranking, and optional summary embeddings
+- Added native Chat Completions tool calls for model/LoRA search, model details, installed-model listing, and filename resolution; providers without tool support fall back to prompt retrieval
+- Proposals can now declare missing models with download links. They remain reviewable but cannot be applied until the files are installed
+- Added server-side conversation history with list, open, rename, delete, and continuation support; local drafts remain a cache
+- Streaming now emits reasoning/thinking and tool-call events; reasoning and tool traces are saved for history
+
+### Upgrade Notes
+
+- AutoMigrate creates `model_catalog`, `model_embeddings`, `conversations`, and `conversation_messages`
+- Model summaries generated on demand are stored in the catalog; existing Admin summaries remain compatible
+- Search tools call Civitai and may be rate-limited; cached/local results are used when possible
+- Tool calling is optional at runtime; if the selected Chat Completions provider rejects tools, the request automatically retries without them
+
 ## v0.9.0 — OpenAI Chat Completions & Playground Fixes
 
 ### Breaking Changes

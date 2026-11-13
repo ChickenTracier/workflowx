@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -37,6 +38,31 @@ func TestLLMCompleteAndPersonaFile(t *testing.T) {
 	}
 	if answer != "summary" || request["model"] != "gpt-test" {
 		t.Fatalf("Unexpected completion: %q %#v", answer, request)
+	}
+}
+
+func TestLLMStreamParsesReasoningAndToolCalls(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		fmt.Fprint(w, "data: {\"choices\":[{\"delta\":{\"reasoning_content\":\"checking \"}}]}\n\n")
+		fmt.Fprint(w, "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call-1\",\"type\":\"function\",\"function\":{\"name\":\"list_installed_models\",\"arguments\":\"{\\\"type\\\":\"}}]}}]}\n\n")
+		fmt.Fprint(w, "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"arguments\":\"\\\"LORA\\\"}\"}}]}}]}\n\n")
+		fmt.Fprint(w, "data: [DONE]\n\n")
+	}))
+	defer server.Close()
+	client := NewLLMService(config.LLMConfig{BaseURL: server.URL, Model: "test", Timeout: 5}, t.TempDir())
+	var thinking string
+	_, _, calls, err := client.StreamWithTools(context.Background(), []ChatMessage{{Role: "user", Content: "pick a LoRA"}}, "test", []ToolDefinition{{Type: "function", Function: ToolFunctionDefinition{Name: "list_installed_models", Parameters: map[string]any{"type": "object"}}}}, func(event LLMEvent) error {
+		if event.Type == "thinking" {
+			thinking = event.Text
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if thinking != "checking " || len(calls) != 1 || calls[0].Function.Name != "list_installed_models" || calls[0].Function.Arguments != `{"type":"LORA"}` {
+		t.Fatalf("Unexpected stream result: %q %#v", thinking, calls)
 	}
 }
 

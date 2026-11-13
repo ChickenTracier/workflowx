@@ -52,12 +52,13 @@ type ComfyGPTRequest struct {
 }
 
 type ComfyGPTProposal struct {
-	Action       string                     `json:"action"`
-	BaseRevision string                     `json:"base_revision"`
-	Message      string                     `json:"message"`
-	Workflow     map[string]ComfyPromptNode `json:"workflow,omitempty"`
-	Operations   []ComfyGraphOperation      `json:"operations,omitempty"`
-	Diagnostics  []ComfyDiagnostic          `json:"diagnostics,omitempty"`
+	Action        string                     `json:"action"`
+	BaseRevision  string                     `json:"base_revision"`
+	Message       string                     `json:"message"`
+	Workflow      map[string]ComfyPromptNode `json:"workflow,omitempty"`
+	Operations    []ComfyGraphOperation      `json:"operations,omitempty"`
+	Diagnostics   []ComfyDiagnostic          `json:"diagnostics,omitempty"`
+	MissingModels []MissingModel             `json:"missing_models,omitempty"`
 }
 
 type ComfyGPTSettingsRequest struct {

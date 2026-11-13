@@ -20,15 +20,17 @@ type comfySession struct {
 }
 
 type ComfyGPTService struct {
-	repo      *repository.ComfyGPTRepo
-	llm       *LLMService
-	embedding *EmbeddingService
-	mu        sync.Mutex
-	sessions  map[string]*comfySession
+	repo          *repository.ComfyGPTRepo
+	llm           *LLMService
+	embedding     *EmbeddingService
+	catalog       *ModelCatalogService
+	conversations *repository.ConversationRepo
+	mu            sync.Mutex
+	sessions      map[string]*comfySession
 }
 
-func NewComfyGPTService(repo *repository.ComfyGPTRepo, llm *LLMService, embedding *EmbeddingService) *ComfyGPTService {
-	return &ComfyGPTService{repo: repo, llm: llm, embedding: embedding, sessions: make(map[string]*comfySession)}
+func NewComfyGPTService(repo *repository.ComfyGPTRepo, llm *LLMService, embedding *EmbeddingService, catalog *ModelCatalogService, conversations *repository.ConversationRepo) *ComfyGPTService {
+	return &ComfyGPTService{repo: repo, llm: llm, embedding: embedding, catalog: catalog, conversations: conversations, sessions: make(map[string]*comfySession)}
 }
 
 func (s *ComfyGPTService) Settings() (*model.ComfyGPTSettings, error) { return s.repo.Get() }
@@ -77,7 +79,7 @@ func decodeComfyProposal(text string) (*dto.ComfyGPTProposal, error) {
 	return &proposal, nil
 }
 
-func (s *ComfyGPTService) Chat(ctx context.Context, userID uint, request dto.ComfyGPTRequest, testing bool, emit func(string, any) error) error {
+func (s *ComfyGPTService) Chat(ctx context.Context, userID uint, request dto.ComfyGPTRequest, testing bool, emit func(string, any) error) (resultErr error) {
 	if s.llm == nil || !s.llm.Configured() {
 		return fmt.Errorf("LLM is not configured: %s", s.llm.Error())
 	}
@@ -135,6 +137,48 @@ func (s *ComfyGPTService) Chat(ctx context.Context, userID uint, request dto.Com
 	if err := emit("progress", map[string]string{"phase": "retrieving"}); err != nil {
 		return err
 	}
+
+	history := request.History
+	persist := !testing && s.conversations != nil
+	if persist {
+		title := truncate(request.Message, 80)
+		if _, err := s.conversations.Ensure(request.ConversationID, userID, request.DraftID, title); err == nil {
+			if stored, storedErr := s.conversations.Messages(request.ConversationID); storedErr == nil && len(stored) > 0 {
+				history = make([]dto.ComfyChatTurn, 0, 12)
+				for _, message := range stored {
+					if (message.Role == "user" || message.Role == "assistant") && message.Content != "" {
+						history = append(history, dto.ComfyChatTurn{Role: message.Role, Content: truncate(message.Content, 4000)})
+					}
+				}
+				if len(history) > 12 {
+					history = history[len(history)-12:]
+				}
+			}
+			_ = s.conversations.Append(request.ConversationID, "user", request.Message, "", "", "", "", "completed", "")
+		} else {
+			persist = false
+		}
+	}
+	var assistantText, assistantThinking, toolCallsJSON, toolResultsJSON, proposalJSON string
+	var toolCallsLog, toolResultsLog []string
+	var finalProposal *dto.ComfyGPTProposal
+	if persist {
+		defer func() {
+			status, problem := "completed", ""
+			if resultErr != nil {
+				status, problem = "failed", resultErr.Error()
+			}
+			content := assistantText
+			if content == "" && finalProposal != nil {
+				content = finalProposal.Message
+			}
+			encodedCalls, _ := json.Marshal(toolCallsLog)
+			encodedResults, _ := json.Marshal(toolResultsLog)
+			toolCallsJSON, toolResultsJSON = string(encodedCalls), string(encodedResults)
+			_ = s.conversations.Append(request.ConversationID, "assistant", content, assistantThinking, toolCallsJSON, toolResultsJSON, proposalJSON, status, problem)
+		}()
+	}
+
 	selected := map[string]dto.ComfyNodeDefinition{}
 	if request.Action == "explain" {
 		for _, node := range request.Prompt {
@@ -161,23 +205,70 @@ func (s *ComfyGPTService) Chat(ctx context.Context, userID uint, request dto.Com
 		return err
 	}
 	messages := []ChatMessage{{Role: "system", Content: s.llm.ComfyGPTPrompt()}}
-	for _, turn := range request.History {
+	for _, turn := range history {
 		messages = append(messages, ChatMessage{Role: turn.Role, Content: turn.Content})
 	}
 	messages = append(messages, ChatMessage{Role: "user", Content: "TASK DATA:\n" + string(contextData)})
-	for attempt := 0; attempt < 3; attempt++ {
-		phase := "generating"
-		if attempt > 0 {
-			phase = "repairing"
-		}
-		if err := emit("progress", map[string]string{"phase": phase}); err != nil {
+
+	modelTools := NewComfyGPTTools(s.catalog, request.Catalog)
+	toolDefinitions := modelTools.Definitions()
+	toolMode := s.catalog != nil
+	toolRounds, repairAttempts := 0, 0
+	for {
+		if err := emit("progress", map[string]string{"phase": "generating"}); err != nil {
 			return err
 		}
-		answer, err := s.llm.Stream(ctx, messages, s.llm.ComfyGPTModel(), func(text string) error {
-			return emit("text", map[string]string{"text": text})
+		answer, returnedThinking, calls, llmErr := s.llm.StreamWithTools(ctx, messages, s.llm.ComfyGPTModel(), func() []ToolDefinition {
+			if toolMode {
+				return toolDefinitions
+			}
+			return nil
+		}(), func(event LLMEvent) error {
+			switch event.Type {
+			case "thinking":
+				assistantThinking = event.Text
+				return emit("thinking", map[string]string{"text": event.Text})
+			case "text":
+				assistantText = event.Text
+				return emit("text", map[string]string{"text": event.Text})
+			default:
+				return nil
+			}
 		})
-		if err != nil {
-			return err
+		if returnedThinking != "" && assistantThinking == "" {
+			assistantThinking = returnedThinking
+		}
+		if llmErr != nil {
+			if toolMode && toolUnsupported(llmErr) {
+				toolMode = false
+				continue
+			}
+			return llmErr
+		}
+		if len(calls) > 0 {
+			toolRounds++
+			if toolRounds > 3 {
+				return fmt.Errorf("Too many model lookup rounds; narrow the request")
+			}
+			messages = append(messages, ChatMessage{Role: "assistant", Content: answer, ToolCalls: calls})
+			for _, call := range calls {
+				encodedCall, _ := json.Marshal(call)
+				toolCallsLog = append(toolCallsLog, string(encodedCall))
+				if err := emit("tool_call", map[string]any{"name": call.Function.Name, "arguments": call.Function.Arguments}); err != nil {
+					return err
+				}
+				output, toolErr := modelTools.Execute(ctx, call.Function.Name, call.Function.Arguments)
+				if toolErr != nil {
+					output = map[string]string{"error": toolErr.Error()}
+				}
+				encoded, _ := json.Marshal(output)
+				toolResultsLog = append(toolResultsLog, string(encoded))
+				messages = append(messages, ChatMessage{Role: "tool", ToolCallID: call.ID, Name: call.Function.Name, Content: string(encoded)})
+				if err := emit("tool_result", map[string]any{"name": call.Function.Name, "result": output}); err != nil {
+					return err
+				}
+			}
+			continue
 		}
 		if strings.TrimSpace(answer) == "" {
 			return fmt.Errorf("LLM returned no text")
@@ -187,9 +278,16 @@ func (s *ComfyGPTService) Chat(ctx context.Context, userID uint, request dto.Com
 			problem = validateProposal(request, proposal)
 		}
 		if problem == nil {
+			finalProposal = proposal
+			encoded, _ := json.Marshal(proposal)
+			proposalJSON = string(encoded)
+			encodedCalls, _ := json.Marshal(toolCallsLog)
+			encodedResults, _ := json.Marshal(toolResultsLog)
+			toolCallsJSON, toolResultsJSON = string(encodedCalls), string(encodedResults)
 			return emit("proposal", proposal)
 		}
-		if attempt == 2 {
+		repairAttempts++
+		if repairAttempts >= 3 {
 			return fmt.Errorf("Workflow validation failed: %w", problem)
 		}
 		for _, node := range proposalWorkflow(proposal) {
@@ -203,7 +301,14 @@ func (s *ComfyGPTService) Chat(ctx context.Context, userID uint, request dto.Com
 			ChatMessage{Role: "user", Content: "Repair the previous JSON response using this validation error: " + problem.Error() + "\nInstalled node definitions: " + string(definitions) + "\nKeep the original task and return the same JSON response contract."},
 		)
 	}
-	return nil
+}
+
+func toolUnsupported(err error) bool {
+	if err == nil {
+		return false
+	}
+	message := strings.ToLower(err.Error())
+	return strings.Contains(message, "tool") && (strings.Contains(message, "400") || strings.Contains(message, "unsupported") || strings.Contains(message, "not support"))
 }
 
 func proposalWorkflow(proposal *dto.ComfyGPTProposal) map[string]dto.ComfyPromptNode {

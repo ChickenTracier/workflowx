@@ -77,6 +77,8 @@ type CivitaiModel struct {
 	Name        string                `json:"name"`
 	Description string                `json:"description"`
 	Type        string                `json:"type"`
+	NSFW        bool                  `json:"nsfw"`
+	Tags        []string              `json:"tags"`
 	Stats       CivitaiModelStats     `json:"stats"`
 	Versions    []CivitaiModelVersion `json:"modelVersions"`
 }

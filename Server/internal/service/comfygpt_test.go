@@ -198,7 +198,7 @@ func TestComfyGPTHistoryEmbeddingAndRepair(t *testing.T) {
 		t.Fatal(err)
 	}
 	llm := NewLLMService(config.LLMConfig{BaseURL: chat.URL, APIKey: "test-key", Model: "test", Timeout: 5}, t.TempDir())
-	svc := NewComfyGPTService(repository.NewComfyGPTRepo(db), llm, NewEmbeddingService(config.ComfyGPTConfig{EmbeddingBaseURL: embed.URL, EmbeddingAPIKey: "test-key"}))
+	svc := NewComfyGPTService(repository.NewComfyGPTRepo(db), llm, NewEmbeddingService(config.ComfyGPTConfig{EmbeddingBaseURL: embed.URL, EmbeddingAPIKey: "test-key"}), nil, nil)
 	if _, err := svc.SaveSettings(dto.ComfyGPTSettingsRequest{Enabled: true}); err != nil {
 		t.Fatal(err)
 	}
@@ -283,7 +283,7 @@ func TestComfyGPTRepairLoop(t *testing.T) {
 		t.Fatal(err)
 	}
 	llm := NewLLMService(config.LLMConfig{BaseURL: chat.URL, Model: "test", Timeout: 5}, t.TempDir())
-	svc := NewComfyGPTService(repository.NewComfyGPTRepo(db), llm, NewEmbeddingService(config.ComfyGPTConfig{EmbeddingBaseURL: embed.URL}))
+	svc := NewComfyGPTService(repository.NewComfyGPTRepo(db), llm, NewEmbeddingService(config.ComfyGPTConfig{EmbeddingBaseURL: embed.URL}), nil, nil)
 	if _, err := svc.SaveSettings(dto.ComfyGPTSettingsRequest{Enabled: true}); err != nil {
 		t.Fatal(err)
 	}

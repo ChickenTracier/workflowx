@@ -111,6 +111,27 @@ func (r *ModelSummaryRepo) FindByModelID(modelID int) (*model.ModelSummary, erro
 	return &summary, nil
 }
 
+func (r *ModelSummaryRepo) FindAnyByModelID(modelID int) (*model.ModelSummary, error) {
+	var summary model.ModelSummary
+	err := r.db.Where("civitai_model_id = ?", modelID).First(&summary).Error
+	return &summary, err
+}
+
+func (r *ModelSummaryRepo) FindByModelIDs(modelIDs []int) (map[int]*model.ModelSummary, error) {
+	result := make(map[int]*model.ModelSummary, len(modelIDs))
+	if len(modelIDs) == 0 {
+		return result, nil
+	}
+	var summaries []model.ModelSummary
+	if err := r.db.Where("civitai_model_id IN ? AND is_hidden = ?", modelIDs, false).Find(&summaries).Error; err != nil {
+		return nil, err
+	}
+	for index := range summaries {
+		result[summaries[index].CivitaiModelID] = &summaries[index]
+	}
+	return result, nil
+}
+
 func (r *ModelSummaryRepo) List(page, pageSize int, includeHidden bool) ([]model.ModelSummary, int64, error) {
 	query := r.db.Model(&model.ModelSummary{}).Preload("SummarizedByUser")
 	if !includeHidden {

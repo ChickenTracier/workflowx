@@ -160,7 +160,8 @@ func (s *ComfyGPTService) Chat(ctx context.Context, userID uint, request dto.Com
 		}
 	}
 	var assistantText, assistantThinking, toolCallsJSON, toolResultsJSON, proposalJSON string
-	var toolCallsLog, toolResultsLog []string
+	var toolCallsLog []ToolCall
+	var toolResultsLog []json.RawMessage
 	var finalProposal *dto.ComfyGPTProposal
 	if persist {
 		defer func() {
@@ -169,7 +170,7 @@ func (s *ComfyGPTService) Chat(ctx context.Context, userID uint, request dto.Com
 				status, problem = "failed", resultErr.Error()
 			}
 			content := assistantText
-			if content == "" && finalProposal != nil {
+			if finalProposal != nil && strings.TrimSpace(finalProposal.Message) != "" {
 				content = finalProposal.Message
 			}
 			encodedCalls, _ := json.Marshal(toolCallsLog)
@@ -252,8 +253,7 @@ func (s *ComfyGPTService) Chat(ctx context.Context, userID uint, request dto.Com
 			}
 			messages = append(messages, ChatMessage{Role: "assistant", Content: answer, ToolCalls: calls})
 			for _, call := range calls {
-				encodedCall, _ := json.Marshal(call)
-				toolCallsLog = append(toolCallsLog, string(encodedCall))
+				toolCallsLog = append(toolCallsLog, call)
 				if err := emit("tool_call", map[string]any{"name": call.Function.Name, "arguments": call.Function.Arguments}); err != nil {
 					return err
 				}
@@ -262,7 +262,7 @@ func (s *ComfyGPTService) Chat(ctx context.Context, userID uint, request dto.Com
 					output = map[string]string{"error": toolErr.Error()}
 				}
 				encoded, _ := json.Marshal(output)
-				toolResultsLog = append(toolResultsLog, string(encoded))
+				toolResultsLog = append(toolResultsLog, json.RawMessage(encoded))
 				messages = append(messages, ChatMessage{Role: "tool", ToolCallID: call.ID, Name: call.Function.Name, Content: string(encoded)})
 				if err := emit("tool_result", map[string]any{"name": call.Function.Name, "result": output}); err != nil {
 					return err

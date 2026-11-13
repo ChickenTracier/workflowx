@@ -32,20 +32,24 @@
             <p v-if="!current.messages.length" class="text-sm text-muted">{{ t('playground.chatHint') }}</p>
             <div v-for="(message, index) in current.messages" :key="index" class="rounded-lg p-3 text-sm" :class="message.role === 'user' ? 'bg-primary/10' : 'bg-elevated'">
               <p class="mb-1 text-xs font-medium text-muted">{{ message.role === 'user' ? t('playground.you') : 'ComfyGPT' }}</p>
-              <p class="whitespace-pre-wrap break-words">{{ message.content }}</p>
+              <MarkdownMessage :content="message.content" />
               <details v-if="message.thinking" class="mt-2 text-xs text-muted">
                 <summary class="cursor-pointer">{{ t('playground.thinking') }}</summary>
-                <pre class="mt-1 max-h-48 overflow-auto whitespace-pre-wrap break-words">{{ message.thinking }}</pre>
+                <MarkdownMessage class="mt-1" :content="message.thinking" />
               </details>
-              <details v-if="message.tool_calls" class="mt-2 text-xs text-muted">
+              <details v-if="historyTools(message).length" class="mt-2 text-xs text-muted">
                 <summary class="cursor-pointer">{{ t('playground.tools') }}</summary>
-                <pre class="mt-1 max-h-40 overflow-auto whitespace-pre-wrap break-words">{{ message.tool_calls }}</pre>
+                <div v-for="(tool, toolIndex) in historyTools(message)" :key="toolIndex" class="mt-2 rounded-md border border-default bg-default/40 p-2">
+                  <p class="font-medium text-default">{{ tool.name }}</p>
+                  <pre v-if="tool.arguments" class="mt-1 max-h-32 overflow-auto whitespace-pre-wrap break-words">{{ tool.arguments }}</pre>
+                  <pre v-if="tool.result" class="mt-1 max-h-32 overflow-auto whitespace-pre-wrap break-words">{{ toolResultText(tool.result) }}</pre>
+                </div>
               </details>
             </div>
             <p v-if="chatBusy" class="text-xs text-muted">{{ t(`playground.phase.${phase}`) }}</p>
             <details v-if="thinkingText && chatBusy" open class="rounded-lg border border-default bg-elevated p-3 text-xs text-muted">
               <summary class="cursor-pointer">{{ t('playground.thinking') }}</summary>
-              <pre class="mt-2 max-h-56 overflow-auto whitespace-pre-wrap break-words">{{ thinkingText }}</pre>
+              <MarkdownMessage class="mt-2 max-h-56 overflow-auto" :content="thinkingText" />
             </details>
             <div v-if="toolTrace.length && chatBusy" class="space-y-1 text-xs text-muted">
               <p v-for="(tool, index) in toolTrace" :key="index">{{ tool.status === 'running' ? '…' : '✓' }} {{ tool.name }}</p>
@@ -61,7 +65,7 @@
                   <span v-if="missing.file_name" class="block text-muted">{{ missing.file_name }}</span>
                 </p>
               </div>
-              <UButton v-if="proposal.workflow || proposal.operations?.length" :label="t('playground.apply')" :loading="applying" :disabled="!editorReady || chatBusy || Boolean(proposal.missing_models?.length)" icon="i-lucide-check" @click="applyProposal" />
+              <UButton v-if="proposal.workflow || proposal.operations?.length" :label="historicalProposal && proposal.workflow ? t('playground.loadWorkflow') : t('playground.apply')" :loading="applying" :disabled="!editorReady || chatBusy || Boolean(proposal.missing_models?.length)" icon="i-lucide-check" @click="applyProposal" />
             </div>
             <p v-if="chatProblem" role="alert" class="text-sm text-error">{{ chatProblem }}</p>
           </div>
@@ -86,6 +90,7 @@
 import type { ConversationDetail, ConversationSummary, GraphSnapshot, GPTProposal, PlaygroundDraft } from '~/types/playground'
 import { draftStorageKey, readDrafts, writeDrafts } from '~/utils/playgroundStorage'
 import { randomId } from '~/utils/ids'
+import { messageText, parseProposal, parseTools } from '~/utils/chat'
 import { consumeSSE } from '~/utils/consumeSSE'
 
 const { t } = useLocale()
@@ -111,6 +116,7 @@ const streamText = ref('')
 const chatProblem = ref('')
 const saveProblem = ref('')
 const proposal = ref<GPTProposal | null>(null)
+const historicalProposal = ref(false)
 const thinkingText = ref('')
 const toolTrace = ref<{ name: string; status: string; arguments?: string }[]>([])
 const conversations = ref<ConversationSummary[]>([])
@@ -142,7 +148,7 @@ async function flush() { if (editor.value?.ready) await editor.value.snapshot() 
 async function switchDraft(id: string) {
   if (chatBusy.value || applying.value) { toast.error(t('playground.stopBeforeSwitch')); return }
   try {
-    await flush(); currentId.value = id; proposal.value = null; executionError = null; chatProblem.value = ''; thinkingText.value = ''; toolTrace.value = []
+    await flush(); currentId.value = id; proposal.value = null; historicalProposal.value = false; executionError = null; chatProblem.value = ''; thinkingText.value = ''; toolTrace.value = []
     if (!comfy.connected.value && current.value?.backend_url) {
       comfy.backendUrl.value = current.value.backend_url
       comfy.connectionMode.value = current.value.connection_mode || 'direct'
@@ -159,6 +165,7 @@ async function newDraft() {
   drafts.value.push(draft)
   currentId.value = draft.id
   proposal.value = null
+  historicalProposal.value = false
   persist()
 }
 
@@ -222,6 +229,7 @@ function resetChat() {
   current.value.conversation_id = randomId()
   current.value.messages = []
   proposal.value = null
+  historicalProposal.value = false
   chatProblem.value = ''
   thinkingText.value = ''
   toolTrace.value = []
@@ -248,17 +256,18 @@ async function openConversation(id: string) {
     const detail = response.data
     current.value.conversation_id = detail.id
     if (detail.title) current.value.title = detail.title
-    current.value.messages = detail.messages
-      .filter(message => message.role === 'user' || message.role === 'assistant')
-      .map(message => ({
-        role: message.role as 'user' | 'assistant',
-        content: message.content,
-        thinking: message.thinking,
-        tool_calls: message.tool_calls,
-        tool_result: message.tool_result,
-        proposal: message.proposal,
-      }))
-    proposal.value = null
+    const history = detail.messages.filter(message => message.role === 'user' || message.role === 'assistant')
+    current.value.messages = history.map(message => ({
+      role: message.role as 'user' | 'assistant',
+      content: messageText(message),
+      thinking: message.thinking,
+      tool_calls: message.tool_calls,
+      tool_result: message.tool_result,
+      proposal: message.proposal,
+    }))
+    const lastAssistant = [...history].reverse().find(message => message.role === 'assistant')
+    proposal.value = lastAssistant ? (parseProposal(lastAssistant.proposal) || parseProposal(lastAssistant.content)) : null
+    historicalProposal.value = Boolean(proposal.value)
     thinkingText.value = ''
     toolTrace.value = []
     persist()
@@ -274,6 +283,7 @@ async function sendChat() {
   const text = message.value.trim()
   if (!text) return
   chatBusy.value = true
+  historicalProposal.value = false
   chatProblem.value = ''
   streamText.value = ''
   thinkingText.value = ''
@@ -328,9 +338,26 @@ async function applyProposal() {
     return
   }
   applying.value = true
-  try { await editor.value.apply(proposal.value.base_revision, proposal.value.operations, proposal.value.workflow); proposal.value = null; toast.success(t('playground.applied')) }
-  catch (error) { chatProblem.value = error instanceof Error ? error.message : t('errors.loadFailed') }
+  try {
+    if (historicalProposal.value && proposal.value.workflow && !proposal.value.operations?.length) {
+      await editor.value.load(proposal.value.workflow as Record<string, unknown>)
+    } else {
+      await editor.value.apply(proposal.value.base_revision, proposal.value.operations, proposal.value.workflow)
+    }
+    proposal.value = null
+    historicalProposal.value = false
+    toast.success(t('playground.applied'))
+  } catch (error) { chatProblem.value = error instanceof Error ? error.message : t('errors.loadFailed') }
   finally { applying.value = false }
+}
+
+function historyTools(message: { tool_calls?: string; tool_result?: string }) {
+  return parseTools(message.tool_calls, message.tool_result)
+}
+
+function toolResultText(value: unknown) {
+  if (typeof value === 'string') return value
+  return JSON.stringify(value, null, 2)
 }
 
 onMounted(async () => {

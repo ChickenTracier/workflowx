@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"testing"
 
@@ -44,11 +45,12 @@ func TestComfyGPTExecutesToolsBeforeProposal(t *testing.T) {
 	}
 	sqlDB, _ := db.DB()
 	defer sqlDB.Close()
-	if err := db.AutoMigrate(&model.ComfyGPTSettings{}); err != nil {
+	if err := db.AutoMigrate(&model.ComfyGPTSettings{}, &model.Conversation{}, &model.ConversationMessage{}); err != nil {
 		t.Fatal(err)
 	}
+	conversations := repository.NewConversationRepo(db)
 	llm := NewLLMService(config.LLMConfig{BaseURL: server.URL, Model: "test", Timeout: 5}, t.TempDir())
-	svc := NewComfyGPTService(repository.NewComfyGPTRepo(db), llm, nil, &ModelCatalogService{}, nil)
+	svc := NewComfyGPTService(repository.NewComfyGPTRepo(db), llm, nil, &ModelCatalogService{}, conversations)
 	if _, err := svc.SaveSettings(dto.ComfyGPTSettingsRequest{Enabled: true}); err != nil {
 		t.Fatal(err)
 	}
@@ -64,6 +66,16 @@ func TestComfyGPTExecutesToolsBeforeProposal(t *testing.T) {
 	}
 	if !proposalSeen {
 		t.Fatal("Proposal was not emitted")
+	}
+	stored, err := conversations.Messages("conversation")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(stored) < 2 || stored[len(stored)-1].Content != "Tools work" {
+		t.Fatalf("Readable assistant content was not persisted: %#v", stored)
+	}
+	if !strings.HasPrefix(stored[len(stored)-1].ToolCalls, "[{") {
+		t.Fatalf("Tool calls were persisted as strings: %s", stored[len(stored)-1].ToolCalls)
 	}
 	mu.Lock()
 	defer mu.Unlock()

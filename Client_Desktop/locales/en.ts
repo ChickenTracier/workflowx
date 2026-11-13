@@ -7,7 +7,7 @@ export default {
     ready: 'Ready', loading: 'Loading', notReady: 'Editor is not ready', requestTimeout: 'Editor request timed out',
     invalidSnapshot: 'Invalid graph snapshot', invalidCatalog: 'Invalid node catalog', invalidWorkflow: 'Invalid workflow JSON', editorClosed: 'Editor closed',
     chatHint: 'Describe a workflow, or select edit, explain, or diagnose. Connect ComfyUI to use its installed nodes and models.',
-    resetChat: 'New chat', history: "History", newConversation: "New conversation", thinking: "Thinking", tools: "Tool calls", missingModels: "Missing models", download: "Download",  you: 'You', action: 'Task', message: 'Message', messagePlaceholder: 'For example: create a text-to-image workflow at 512×512…',
+    resetChat: 'New chat', history: "History", newConversation: "New conversation", thinking: "Thinking", tools: "Tool calls", missingModels: "Missing models", loadWorkflow: "Load generated workflow",  download: "Download",  you: 'You', action: 'Task', message: 'Message', messagePlaceholder: 'For example: create a text-to-image workflow at 512×512…',
     send: 'Send', stop: 'Stop', stopped: 'Stopped', stopBeforeSwitch: 'Stop the current chat request first',
     apply: 'Apply to canvas', applied: 'Applied to canvas', running: 'Running', completed: 'Execution completed', executionFailed: 'Execution failed',
     actions: { generate: 'Generate workflow', edit: 'Edit current workflow', explain: 'Explain workflow', diagnose: 'Diagnose execution error' },

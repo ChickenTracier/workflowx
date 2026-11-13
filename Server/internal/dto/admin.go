@@ -13,18 +13,18 @@ type AdminUserListRequest struct {
 }
 
 type AdminUserResponse struct {
-	ID             uint       `json:"id"`
-	Username       string     `json:"username"`
-	Email          string     `json:"email"`
-	Role           string     `json:"role"`
-	IsBanned       bool       `json:"is_banned"`
-	BannedAt       *time.Time `json:"banned_at,omitempty"`
-	BannedReason   string     `json:"banned_reason,omitempty"`
-	EmailVerified  bool       `json:"email_verified"`
-	CreatedAt      time.Time  `json:"created_at"`
-	UpdatedAt      time.Time  `json:"updated_at"`
-	WorkflowCount  int64      `json:"workflow_count"`
-	CommentCount   int64      `json:"comment_count"`
+	ID            uint       `json:"id"`
+	Username      string     `json:"username"`
+	Email         string     `json:"email"`
+	Role          string     `json:"role"`
+	IsBanned      bool       `json:"is_banned"`
+	BannedAt      *time.Time `json:"banned_at,omitempty"`
+	BannedReason  string     `json:"banned_reason,omitempty"`
+	EmailVerified bool       `json:"email_verified"`
+	CreatedAt     time.Time  `json:"created_at"`
+	UpdatedAt     time.Time  `json:"updated_at"`
+	WorkflowCount int64      `json:"workflow_count"`
+	CommentCount  int64      `json:"comment_count"`
 }
 
 func ToAdminUserResponse(u *model.User) AdminUserResponse {
@@ -135,12 +135,6 @@ func ToAdminModelBlockResponse(m *model.ModelBlock) AdminModelBlockResponse {
 		resp.BlockedByUser = m.BlockedByUser.Username
 	}
 	return resp
-}
-
-type SummarizeModelRequest struct {
-	ConfigID          string `json:"config_id"`
-	ConfigName        string `json:"config_name"`
-	PersonaDescriptor string `json:"persona_descriptor"`
 }
 
 type AdminModelSummaryResponse struct {

@@ -61,7 +61,5 @@ type ComfyGPTProposal struct {
 }
 
 type ComfyGPTSettingsRequest struct {
-	Enabled   bool   `json:"enabled"`
-	ConfigID  string `json:"config_id" binding:"max=256"`
-	PersonaID string `json:"persona_id" binding:"max=256"`
+	Enabled bool `json:"enabled"`
 }

@@ -8,7 +8,7 @@ ComfyUI workflow sharing platform: Go backend (Gin/GORM/MySQL) + Nuxt 4 frontend
 ### Go Backend (`Server/`)
 - **Router**: `internal/router/router.go` — routes at `/api/v1/*`
 - **Auth**: JWT middleware + admin-only middleware
-- **AstrBot integration**: `internal/service/astrbot.go` — SSE chat parsing, config/persona list
+- **LLM integration**: `internal/service/llm.go` — OpenAI Chat Completions, SSE parsing, persona files
 - **Admin**: `internal/handler/admin.go` — user/workflow/model management, async AI summarization
 - **DB**: MySQL primary + SQLite Civitai cache; GORM AutoMigrate
 
@@ -22,14 +22,14 @@ ComfyUI workflow sharing platform: Go backend (Gin/GORM/MySQL) + Nuxt 4 frontend
 - Profile tabs, async polling for AI summaries
 
 ## Key Config
-- `config.yaml`: server, db, jwt, civitai, astrbot, altcha, security
-- `astrbot.base_url`: AstrBot HTTP API (default port 6185)
-- `astrbot.username`: identity for chat sessions
+- `config.yaml`: server, db, jwt, civitai, llm, altcha, security
+- `llm.base_url`: OpenAI-compatible Chat Completions endpoint
+- `llm.summary_persona_file`, `llm.comfygpt_persona_file`: persona files under `configurations/`
 - Admin access: `UPDATE users SET role = 'admin' WHERE id = 1;`
 
 ## Recent Additions
 - v0.7.3: Async AI summarization, Profile page, self-service password change, bio field, i18n, hidden workflow protection
-- v0.7.2: Admin panel, AstrBot chat integration, model blocking, config-driven persona
+- v0.9.0: OpenAI-compatible Chat Completions, file-based personas, Playground fixes
 
 ## Build & Run
 ```bash

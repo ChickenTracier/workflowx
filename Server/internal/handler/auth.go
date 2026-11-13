@@ -19,8 +19,8 @@ import (
 )
 
 type AuthHandler struct {
-	authService  *service.AuthService
-	userRepo     *repository.UserRepo
+	authService   *service.AuthService
+	userRepo      *repository.UserRepo
 	altchaService *service.AltchaService
 }
 
@@ -89,6 +89,10 @@ func (h *AuthHandler) Login(c *gin.Context) {
 	if err != nil {
 		if errors.Is(err, service.ErrInvalidCreds) {
 			app.Error(c, http.StatusUnauthorized, errcode.ErrorUnauthorized, "invalid credentials")
+			return
+		}
+		if errors.Is(err, service.ErrUserBanned) {
+			app.Error(c, http.StatusForbidden, errcode.ErrorForbidden, "account is banned")
 			return
 		}
 		app.Error(c, http.StatusInternalServerError, errcode.ErrorInternal)

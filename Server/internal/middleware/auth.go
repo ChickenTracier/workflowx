@@ -39,6 +39,18 @@ func Auth(authService *service.AuthService) gin.HandlerFunc {
 			return
 		}
 
+		user, err := authService.GetUserByID(claims.UserID)
+		if err != nil {
+			app.Error(c, http.StatusUnauthorized, errcode.ErrorUnauthorized)
+			c.Abort()
+			return
+		}
+		if user.IsBanned {
+			app.Error(c, http.StatusForbidden, errcode.ErrorForbidden, "account is banned")
+			c.Abort()
+			return
+		}
+
 		c.Set("user_id", claims.UserID)
 		c.Set("username", claims.Username)
 		c.Next()
@@ -68,6 +80,12 @@ func OptionalAuth(authService *service.AuthService) gin.HandlerFunc {
 
 		claims, err := authService.ParseToken(token)
 		if err != nil {
+			c.Next()
+			return
+		}
+
+		user, err := authService.GetUserByID(claims.UserID)
+		if err != nil || user.IsBanned {
 			c.Next()
 			return
 		}

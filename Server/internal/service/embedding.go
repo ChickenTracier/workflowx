@@ -26,66 +26,77 @@ type embeddingIndex struct {
 type EmbeddingService struct {
 	baseURL string
 	model   string
-	format  string
+	apiKey  string
 	client  *http.Client
 	mu      sync.Mutex
 	indexes map[[32]byte]embeddingIndex
+}
+
+func (s *EmbeddingService) Configured() bool { return s != nil && s.baseURL != "" }
+func (s *EmbeddingService) Error() string {
+	if s == nil || s.baseURL != "" {
+		return ""
+	}
+	return "Embedding API is not configured"
+}
+func (s *EmbeddingService) Model() string {
+	if s == nil {
+		return ""
+	}
+	return s.model
 }
 
 func NewEmbeddingService(cfg config.ComfyGPTConfig) *EmbeddingService {
 	baseURL := strings.TrimRight(cfg.EmbeddingBaseURL, "/")
 	model := cfg.EmbeddingModel
 	if model == "" {
-		model = "bge-m3"
+		model = "text-embedding-3-small"
 	}
 	timeout := cfg.EmbeddingTimeout
 	if timeout <= 0 {
 		timeout = 120
 	}
-	format := cfg.EmbeddingFormat
-	if format == "" {
-		format = "openai"
+	return &EmbeddingService{baseURL: baseURL, model: model, apiKey: cfg.EmbeddingAPIKey, client: &http.Client{Timeout: time.Duration(timeout) * time.Second}, indexes: make(map[[32]byte]embeddingIndex)}
+}
+
+func embeddingEndpoint(baseURL string) string {
+	baseURL = strings.TrimRight(baseURL, "/")
+	if strings.HasSuffix(baseURL, "/embeddings") {
+		return baseURL
 	}
-	return &EmbeddingService{baseURL: baseURL, model: model, format: format, client: &http.Client{Timeout: time.Duration(timeout) * time.Second}, indexes: make(map[[32]byte]embeddingIndex)}
+	if strings.HasSuffix(baseURL, "/v1") {
+		return baseURL + "/embeddings"
+	}
+	return baseURL + "/v1/embeddings"
 }
 
 func (s *EmbeddingService) Embed(ctx context.Context, texts []string) ([][]float64, error) {
 	if s.baseURL == "" {
-		return nil, fmt.Errorf("CPU embedding service is not configured")
+		return nil, fmt.Errorf("Embedding API is not configured")
 	}
-	payload := map[string]any{"model": s.model, "input": texts}
-	endpoint := s.baseURL + "/v1/embeddings"
-	if strings.HasSuffix(s.baseURL, "/v1") {
-		endpoint = s.baseURL + "/embeddings"
-	}
-	if s.format == "ollama" {
-		endpoint = s.baseURL + "/api/embed"
-		payload["options"] = map[string]int{"num_gpu": 0}
-	}
-	if s.format != "ollama" && s.format != "openai" {
-		return nil, fmt.Errorf("Unsupported embedding format")
-	}
-	body, err := json.Marshal(payload)
+	body, err := json.Marshal(map[string]any{"model": s.model, "input": texts})
 	if err != nil {
 		return nil, err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, embeddingEndpoint(s.baseURL), bytes.NewReader(body))
 	if err != nil {
 		return nil, err
 	}
 	req.Header.Set("Content-Type", "application/json")
+	if s.apiKey != "" {
+		req.Header.Set("Authorization", "Bearer "+s.apiKey)
+	}
 	resp, err := s.client.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("CPU embedding service: %w", err)
+		return nil, fmt.Errorf("Embedding API: %w", err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
 		data, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
-		return nil, fmt.Errorf("CPU embedding service returned %d: %s", resp.StatusCode, data)
+		return nil, fmt.Errorf("Embedding API returned %d: %s", resp.StatusCode, data)
 	}
 	var result struct {
-		Embeddings [][]float64 `json:"embeddings"`
-		Data       []struct {
+		Data []struct {
 			Index     int       `json:"index"`
 			Embedding []float64 `json:"embedding"`
 		} `json:"data"`
@@ -93,29 +104,27 @@ func (s *EmbeddingService) Embed(ctx context.Context, texts []string) ([][]float
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 32<<20)).Decode(&result); err != nil {
 		return nil, err
 	}
-	if s.format == "openai" {
-		result.Embeddings = make([][]float64, len(texts))
-		for _, item := range result.Data {
-			if item.Index < 0 || item.Index >= len(texts) || result.Embeddings[item.Index] != nil {
-				return nil, fmt.Errorf("Invalid embedding index")
-			}
-			result.Embeddings[item.Index] = item.Embedding
+	embeddings := make([][]float64, len(texts))
+	for _, item := range result.Data {
+		if item.Index < 0 || item.Index >= len(texts) || embeddings[item.Index] != nil {
+			return nil, fmt.Errorf("Invalid embedding index")
 		}
+		embeddings[item.Index] = item.Embedding
 	}
-	if len(result.Embeddings) != len(texts) {
+	if len(embeddings) != len(texts) {
 		return nil, fmt.Errorf("Embedding count does not match input count")
 	}
-	for _, vector := range result.Embeddings {
-		if len(vector) == 0 || len(vector) > 8192 || len(vector) != len(result.Embeddings[0]) {
-			return nil, fmt.Errorf("Embedding service returned an empty vector")
+	for _, vector := range embeddings {
+		if len(vector) == 0 || len(vector) > 8192 || len(vector) != len(embeddings[0]) {
+			return nil, fmt.Errorf("Embedding API returned an empty vector")
 		}
 		for _, value := range vector {
 			if math.IsNaN(value) || math.IsInf(value, 0) {
-				return nil, fmt.Errorf("Embedding service returned a non-finite value")
+				return nil, fmt.Errorf("Embedding API returned a non-finite value")
 			}
 		}
 	}
-	return result.Embeddings, nil
+	return embeddings, nil
 }
 
 func cosine(a, b []float64) float64 {

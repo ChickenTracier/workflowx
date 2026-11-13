@@ -97,6 +97,7 @@
 
 <script setup lang="ts">
 import { useLocale } from '~/composables/useLocale'
+import { randomId } from '~/utils/ids'
 
 const { t } = useLocale()
 
@@ -201,7 +202,7 @@ function bridgeRequest(action: 'refreshMissingModels' | 'applyInstalledModel', p
   return new Promise<any>((resolve, reject) => {
     const target = previewFrame.value?.contentWindow
     if (!target) return reject(new Error('Preview is unavailable'))
-    const requestId = crypto.randomUUID()
+    const requestId = randomId()
     const timeout = window.setTimeout(() => {
       window.removeEventListener('message', receive)
       reject(new Error('Preview request timed out'))

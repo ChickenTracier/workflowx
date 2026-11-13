@@ -56,7 +56,7 @@ g:\projects\wf\
 Server/
 ├── cmd/server/main.go              # 入口：config.Load → InitDB → AutoMigrate → router.Setup → Run
 ├── internal/
-│   ├── config/config.go            # Config 结构体 (Server/DB/JWT/Civitai/Upload/SMTP/Altcha/Security/Astrbot)
+│   ├── config/config.go            # Config 结构体 (Server/DB/JWT/Civitai/Upload/SMTP/Altcha/Security/LLM)
 │   ├── config/watcher.go           # fsnotify 热重载，300ms 防抖
 │   ├── handler/                    # HTTP handlers (14 个文件)
 │   │   ├── admin.go                # Admin CRUD (用户/工作流/模型管理 + AI 总结)
@@ -95,7 +95,7 @@ Server/
 │       ├── cache.go                # SQLite 缓存 (MD5 key, TTL, 定时清理)
 │       ├── workflow.go             # 工作流业务逻辑
 │       ├── workflow_parser.go      # ComfyUI JSON 模型解析 (30 种节点)
-│       ├── astrbot.go              # AstrBot SSE 聊天集成
+│       ├── llm.go                  # OpenAI Chat Completions
 │       ├── altcha.go               # ALTCHA PoW CAPTCHA
 │       ├── email.go                # SMTP 邮件
 │       └── verify.go               # 验证服务
@@ -158,7 +158,7 @@ Server/
 │   ├── /users/          (LIST/GET/DELETE/BAN/USERNAME/PASSWORD)
 │   ├── /workflows/      (LIST/DELETE/HIDE)
 │   ├── /models/         (BLOCKED/BLOCK/UNBLOCK/SUMMARY/SUMMARIZE/SUMMARIES/HIDE/DELETE)
-│   └── /astrbot/        (CONFIGS/PERSONAS)
+│   └── /comfygpt/
 ├── GET  /preview/workflow?data=<b64>
 └── GET  /object_info, GET /api/object_info
 ```
@@ -174,7 +174,7 @@ upload:   max_size, dir, avatar_dir, allowed_exts
 smtp:     host, port, username, password, from, from_name, site_url
 altcha:   enabled, hmac_secret, cost
 security: redirect_enabled, redirect_url
-astrbot:  base_url, api_key, username, timeout
+llm:  base_url, api_key, model, timeout
 ```
 
 ### 3.6 构建
@@ -270,7 +270,7 @@ Admin/apps/web-antd/
     │   ├── request.ts               # HTTP 客户端 (RequestClient, axios interceptors)
     │   ├── core/auth.ts             # 登录/登出/刷新
     │   ├── core/user.ts             # 用户信息 (GET /auth/me)
-    │   ├── admin.ts                 # 管理 API (用户/工作流/模型/AstrBot)
+    │   ├── admin.ts                 # 管理 API (用户/工作流/模型/LLM)
     │   └── profile.ts              # Profile API (改密/邮箱验证)
     ├── store/
     │   └── auth.ts                  # Pinia auth store (authLogin, logout, fetchUserInfo)
@@ -379,7 +379,7 @@ cp -r dist ../Server/preview/static
 │                                   │                              │
 │                    ┌──────────────┼──────────────┐              │
 │                    ▼              ▼              ▼              │
-│              Civitai API     AstrBot API     SMTP              │
+│              Civitai API     LLM API     SMTP              │
 │              (resty)         (HTTP)          (email)            │
 │                    │              │                              │
 │              ┌─────┴─────┐  ┌───┴───┐                           │
@@ -429,7 +429,7 @@ cp -r dist ../Server/preview/static
 ### 已完成
 - ✅ 用户端 (Nuxt): 注册/登录/工作流 CRUD/模型浏览/Profile/预览
 - ✅ 管理后台 (Vben): 用户/工作流/模型管理 + AI 总结 + i18n + Profile
-- ✅ 后端: 完整 REST API + AstrBot 集成 + 异步总结 + 改密
+- ✅ 后端: 完整 REST API + LLM 集成 + 异步总结 + 改密
 - ✅ 文档: VitePress 用户 + 开发者文档
 
 ### 待办

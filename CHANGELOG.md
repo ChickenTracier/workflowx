@@ -1,5 +1,90 @@
 # Changelog
 
+## v0.9.0 — OpenAI Chat Completions & Playground Fixes
+
+### Breaking Changes
+
+- Removed the AstrBot integration. `astrbot.*` is no longer read; configure `llm.*` instead.
+- Removed `/admin/astrbot/*` and the Admin Profile/Persona selectors. ComfyGPT and model summaries now use file-based personas.
+- The ComfyGPT settings API now exposes only `enabled`. Existing `comfygpt_settings` columns are left intact for compatibility but are no longer used.
+
+### AI / ComfyGPT
+
+- Added an OpenAI-compatible Chat Completions client for `POST /v1/chat/completions`, with streaming, non-streaming fallback, cancellation, and bounded error bodies.
+- ComfyGPT and model summaries share `llm.*`; `llm.api_key` can be overridden with `LLM_API_KEY`.
+- Added `configurations/persona.md` for model summaries and `configurations/comfygpt.md` for Playground. Paths are resolved relative to `config.yaml`.
+- ComfyGPT now sends conversation history as messages instead of using AstrBot sessions; graph validation, repair retries, busy limits, and draft isolation are preserved.
+- Admin model summaries use the configured persona and generate Chinese and English output through separate requests.
+- Admin `/comfygpt` shows the configured model and configuration status. Status checks no longer call the embedding API during page load.
+
+### Playground
+
+- Replaced the hard-coded API origin with `NUXT_PUBLIC_API_BASE`. HTTPS pages must use an HTTPS API origin.
+- `graphRevision` now uses a deterministic fallback when `crypto.subtle` is unavailable in an insecure context such as HTTP LAN.
+- Client request and draft IDs now fall back when `crypto.randomUUID` is unavailable.
+- Fixed WebSocket reconnect races: old `onclose`/`onerror` callbacks can no longer clear or close a newer socket.
+- Snapshot failures no longer block connecting or switching the preview backend.
+- Registered the iframe ready listener before mount to avoid losing an early ready event.
+- `/system_stats` returns `system.argv: []`, preventing the preview frontend from throwing on `argv.includes`.
+- The workflow detail page keeps its read-only `?preview=1` mode; Playground keeps `?mode=playground`.
+
+### Upgrade Notes
+
+- Remove `astrbot.*` and add `llm.*`; restart the server after editing config or persona files.
+- Chat requires a Chat Completions-compatible endpoint. The Responses API is not implemented.
+- Set `NUXT_PUBLIC_API_BASE` for Client builds. Use an HTTPS API for HTTPS deployments; use an HTTP origin for HTTP LAN deployments.
+- Rebuild `frontend/dist` and replace `Server/preview/static`, keeping `preview/object_info.json` and `preview/minimal`.
+- `Server/config.yaml`, `Server/preview/static`, and local `.env` files are not committed.
+
+## v0.8.0 — ComfyUI Playground, ComfyGPT & Preview Upgrade
+
+### Playground
+
+- Added `/playground`, reusing the ComfyUI editor with Direct/Proxy connections, GUI/API JSON import/export, and handoff to the existing upload page for publishing
+- Local drafts are isolated by authenticated identity and store the title, workflow, conversation, and backend connection details; drafts can be created, switched, and deleted
+- A failed draft read blocks writes so corrupted storage is never overwritten
+- Draft loads are serialized and stale responses are ignored, so rapid switching cannot restore an older graph
+- Entering Playground with an already-connected ComfyUI initializes the iframe with that backend instead of starting offline
+
+### ComfyGPT
+
+- Added user-facing ComfyGPT chat with generate, edit, explain, and diagnose actions, SSE streaming, and cancellation
+- Graph changes are proposed as `add_node`, `remove_node`, `set_widget`, `connect`, and `disconnect` operations, bound to the draft and a SHA-256 revision, and rolled back as one transaction on failure
+- `set_widget` on a connected input now requires an explicit disconnect; backend and editor validation agree
+- ComfyGPT sessions are isolated by user, draft, and conversation, expire after 30 minutes idle, and limit active requests and sessions
+- Added Admin `/comfygpt` for binding an AstrBot profile/persona, previewing prompts, checking service status, and running an isolated streaming test
+
+### Embedding
+
+- Embedding now uses an OpenAI-compatible cloud `/v1/embeddings` API with `embedding_api_key` or the `COMFYGPT_EMBEDDING_API_KEY` override
+- Removed `embedding_format`, Ollama, and local CPU embedding paths; AstrBot handles chat only
+- Kept the catalog vector cache, batched requests, cosine Top-K retrieval, and core node supplementation
+
+### Preview / ComfyUI frontend
+
+- Updated the customized ComfyUI frontend to **1.57.0** while preserving the legacy `?preview=1` mode and missing-model bridge
+- Added Playground mode and retained Direct-mode module mapping so a second ComfyUI app is not loaded
+- Proxy mode now forwards WebSocket and media URLs with `__backend`; the `/preview/` document entry is never proxied to ComfyUI
+- Fixed iframe backend synchronization, result-media 404s, and unreachable Proxy WebSockets
+
+### Fixes
+
+- Workflow updates no longer delete and rebuild model references, so submitting unchanged GUI JSON preserves exact model/version/file bindings
+- Banned accounts can no longer log in, and existing JWTs cannot access protected endpoints
+- AI widget edits on connected inputs no longer report success while the executable graph stays unchanged
+- Rapid draft switching no longer lets an older load overwrite the current draft
+- Proxy result images/videos and realtime execution state work again
+
+### Upgrade Notes
+
+- Add `comfygpt.*` configuration; `embedding_format` is removed in favor of `embedding_base_url`, `embedding_model`, `embedding_api_key`, and `embedding_timeout`
+- The AstrBot API key needs at least the `chat`, `config`, and `persona` scopes; ComfyGPT uses a dedicated profile/persona session
+- Replace the entire `Server/preview/static` directory with the fresh `frontend/dist`, while keeping `Server/preview/object_info.json` and `preview/minimal`
+- `Server/preview/static` and `object_info.json` are ignored by Git and must be uploaded separately
+- Go AutoMigrate creates the `comfygpt_settings` table on startup
+- Set `server.mode: release` in production
+- This release only prevents further model-binding loss during updates; incorrect historical `model_refs` are not repaired automatically
+
 ## v0.7.6 — Client Experience & Backend Fixes
 
 - **Reliable AstrBot errors**: the Go service now reports HTTP 200 JSON error responses instead of silently treating them as empty SSE output

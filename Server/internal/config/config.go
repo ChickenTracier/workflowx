@@ -3,6 +3,7 @@ package config
 import (
 	"fmt"
 	"net/url"
+	"os"
 	"time"
 
 	"github.com/spf13/viper"
@@ -17,7 +18,7 @@ type Config struct {
 	SMTP     SMTPConfig     `mapstructure:"smtp"`
 	Altcha   AltchaConfig   `mapstructure:"altcha"`
 	Security SecurityConfig `mapstructure:"security"`
-	Astrbot  AstrbotConfig  `mapstructure:"astrbot"`
+	LLM      LLMConfig      `mapstructure:"llm"`
 	ComfyGPT ComfyGPTConfig `mapstructure:"comfygpt"`
 }
 
@@ -96,18 +97,22 @@ type SecurityConfig struct {
 	RedirectURL     string `mapstructure:"redirect_url"`
 }
 
-type AstrbotConfig struct {
-	BaseURL  string `mapstructure:"base_url"`
-	APIKey   string `mapstructure:"api_key"`
-	Username string `mapstructure:"username"`
-	Timeout  int    `mapstructure:"timeout"`
+type LLMConfig struct {
+	BaseURL             string `mapstructure:"base_url"`
+	APIKey              string `mapstructure:"api_key"`
+	Model               string `mapstructure:"model"`
+	Timeout             int    `mapstructure:"timeout"`
+	SummaryModel        string `mapstructure:"summary_model"`
+	SummaryPersonaFile  string `mapstructure:"summary_persona_file"`
+	ComfyGPTModel       string `mapstructure:"comfygpt_model"`
+	ComfyGPTPersonaFile string `mapstructure:"comfygpt_persona_file"`
 }
 
 type ComfyGPTConfig struct {
 	EmbeddingBaseURL string `mapstructure:"embedding_base_url"`
 	EmbeddingModel   string `mapstructure:"embedding_model"`
+	EmbeddingAPIKey  string `mapstructure:"embedding_api_key"`
 	EmbeddingTimeout int    `mapstructure:"embedding_timeout"`
-	EmbeddingFormat  string `mapstructure:"embedding_format"`
 }
 
 func Load(path string) (*Config, error) {
@@ -122,6 +127,12 @@ func Load(path string) (*Config, error) {
 	var cfg Config
 	if err := v.Unmarshal(&cfg); err != nil {
 		return nil, fmt.Errorf("unmarshal config: %w", err)
+	}
+	if key := os.Getenv("COMFYGPT_EMBEDDING_API_KEY"); key != "" {
+		cfg.ComfyGPT.EmbeddingAPIKey = key
+	}
+	if key := os.Getenv("LLM_API_KEY"); key != "" {
+		cfg.LLM.APIKey = key
 	}
 
 	return &cfg, nil

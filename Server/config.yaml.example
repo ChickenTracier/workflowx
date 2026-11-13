@@ -58,14 +58,18 @@ security:
   redirect_enabled: false
   redirect_url: ""
 
-astrbot:
-  base_url: ""
+llm:
+  base_url: "https://api.openai.com/v1"
   api_key: ""
-  username: "workflowx-admin"
-  timeout: 60
+  model: "gpt-4.1-mini"
+  timeout: 300
+  summary_model: ""
+  summary_persona_file: "./configurations/persona.md"
+  comfygpt_model: ""
+  comfygpt_persona_file: "./configurations/comfygpt.md"
 
 comfygpt:
-  embedding_base_url: ""
-  embedding_model: "bge-m3"
+  embedding_base_url: "https://api.openai.com"
+  embedding_model: "text-embedding-3-small"
+  embedding_api_key: ""
   embedding_timeout: 120
-  embedding_format: "openai"

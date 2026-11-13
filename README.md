@@ -52,7 +52,7 @@ wf/
 - **Remote backend connection** — Connect preview to any ComfyUI backend (Proxy via Go server or Direct with CORS), real-time execution status, Run/QueueFront buttons
 - **Hybrid preview popup** — Zoom to 90vw×90vh centered overlay with backdrop blur, no iframe reload
 - **Documentation** — VitePress docs at `/docs` (user-facing) and `/dev` (developer), bilingual with navbar cross-linking
-- **Admin panel** — Vue Vben Admin v5 standalone SPA, user/workflow/model management, AstrBot-powered AI bilingual summarization
+- **Admin panel** — Vue Vben Admin v5 standalone SPA, user/workflow/model management, OpenAI-compatible AI bilingual summarization
 - **Security redirect** — Configurable 301 redirect for unmatched routes (`security.redirect_enabled`)
 
 ## Quick Start
@@ -84,7 +84,7 @@ go build -o bin/server ./cmd/server/
 ```bash
 cd Client_Desktop
 
-# Set backend URL in nuxt.config.ts → runtimeConfig.public.apiBase
+# Set NUXT_PUBLIC_API_BASE in .env → runtimeConfig.public.apiBase
 
 npm install
 cp .env.example .env
@@ -112,7 +112,7 @@ pnpm dev          # → http://localhost:5666
 pnpm build:antd   # Production build
 ```
 
-Requires `config.yaml` → `astrbot.*` for AI summarization; first admin user via `UPDATE users SET role = 'admin' WHERE id = 1`.
+Requires `config.yaml` → `llm.*` for AI summarization; first admin user via `UPDATE users SET role = 'admin' WHERE id = 1`.
 
 ### Production
 
@@ -132,10 +132,11 @@ node .output/server/index.mjs
 ### Comfy Playground and ComfyGPT
 
 - User editor: `/playground`. Supports local drafts, GUI/API JSON import/export, publishing through the upload form, and the existing Direct/Proxy ComfyUI connection.
-- Admin: `/comfygpt`. Bind an existing AstrBot configuration profile and a dedicated persona, then enable ComfyGPT. The test button uses a separate conversation.
-- AstrBot uses the existing `astrbot.*` connection. ComfyGPT creates isolated identities/sessions and uses the repository's `/new` followed by `persona <id>` protocol.
-- CPU embedding is an independently configured HTTP service. No local model runtime is started automatically. Set `comfygpt.embedding_base_url`, `embedding_model`, and `embedding_format` (`openai` or `ollama`) in `Server/config.yaml`; restart the Go backend after infrastructure configuration changes.
-- `openai` uses `/v1/embeddings` (or `/embeddings` when the base URL already ends in `/v1`). `ollama` uses `/api/embed` with `num_gpu: 0`.
+- Admin: `/comfygpt`. Enable ComfyGPT and check the configured Chat Completions model. The test button uses a separate conversation.
+- Chat uses an OpenAI-compatible `POST /v1/chat/completions` endpoint configured under `llm.*`. `llm.api_key` can be overridden with `LLM_API_KEY`.
+- Personas are files: `Server/configurations/persona.md` for model summaries and `Server/configurations/comfygpt.md` for Playground. Paths are relative to `config.yaml`.
+- Embedding uses an OpenAI-compatible cloud API. Set `comfygpt.embedding_base_url`, `embedding_model`, and `embedding_api_key` in `Server/config.yaml`; `COMFYGPT_EMBEDDING_API_KEY` overrides the key. No local model runtime or Ollama service is used.
+- Embedding uses `/v1/embeddings` when the base URL is a host or ends in `/v1`; a base URL already ending in `/v1/embeddings` is used as-is.
 - Go AutoMigrate creates `comfygpt_settings`. User chat requires JWT; settings, status and test endpoints require admin privileges.
 - Graph edits are revision- and draft-bound, validated, applied as one undoable transaction, and rolled back on failure. Generated workflows are editable proposals rather than automatic execution.
 - Build the customized frontend and replace `Server/preview/static` with the entire fresh `frontend/dist` directory. The customized editor now uses frontend **1.57.0**. Local ComfyUI source was updated to **0.39.0**, with its pinned frontend package **1.53.10**; local runtime execution is left to the user.
@@ -143,10 +144,10 @@ node .output/server/index.mjs
 Checks:
 
 ```powershell
-# Go: mocked AstrBot/embedding, graph validation, stream cancellation, module identity
+# Go: mocked Chat Completions/embedding, graph validation, stream cancellation, module identity
 go test ./...
-# Client: isolated draft persistence and streaming decoder
-node --experimental-strip-types --test tests/playground.test.ts
+# Client: isolated draft persistence, IDs, and streaming decoder
+node --experimental-strip-types --test tests/playground.test.ts tests/ids.test.ts
 # Customized frontend: bridge, graph transactions, and internal routing
 pnpm test:unit src/base/previewBridge.test.ts src/platform/playground/graph.test.ts src/scripts/api.folderPaths.test.ts src/platform/missingModel/composables/useMissingModelInteractions.test.ts
 ```
@@ -175,7 +176,7 @@ pnpm test:unit src/base/previewBridge.test.ts src/platform/playground/graph.test
 
 | Key | Description |
 |-----|-------------|
-| `runtimeConfig.public.apiBase` | Backend API URL (e.g. `https://wfapi.example.com/api/v1`) |
+| `NUXT_PUBLIC_API_BASE` | Backend API URL (e.g. `https://wfapi.example.com/api/v1`); HTTPS pages must use HTTPS |
 
 ## API Endpoints
 

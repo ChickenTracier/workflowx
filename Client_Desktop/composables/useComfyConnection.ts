@@ -1,3 +1,5 @@
+import { randomId } from '../utils/ids.ts'
+
 export type ComfyConnectionMode = 'direct' | 'proxy'
 
 type ComfyEventHandler = (data: unknown) => void
@@ -30,29 +32,43 @@ export function useComfyConnection() {
     }, 3000)
   }
 
+  function closeSocket(target: WebSocket | null) {
+    if (!target) return
+    target.onopen = null
+    target.onmessage = null
+    target.onclose = null
+    target.onerror = null
+    target.close()
+  }
+
   function openSocket() {
-    if (socket) {
-      socket.onclose = null
-      socket.close()
-    }
+    closeSocket(socket)
+    socket = null
     const url = new URL(backendUrl.value)
     url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:'
     url.pathname = `${url.pathname.replace(/\/$/, '')}/ws`
     url.search = new URLSearchParams({ clientId: clientId.value }).toString()
-    socket = new WebSocket(url)
-    socket.onopen = () => connectedHandlers.forEach(handler => handler())
-    socket.onmessage = ({ data }) => {
+    const ws = new WebSocket(url)
+    socket = ws
+    ws.onopen = () => {
+      if (socket === ws) connectedHandlers.forEach(handler => handler())
+    }
+    ws.onmessage = ({ data }) => {
+      if (socket !== ws) return
       try {
         const event = JSON.parse(data)
         if (event?.type === 'workflowx.download') eventHandlers.forEach(handler => handler(event.data))
       } catch { /* Ignore non-JSON ComfyUI messages. */ }
     }
-    socket.onclose = () => {
+    ws.onclose = () => {
+      if (socket !== ws) return
       socket = null
       if (connectionMode.value === 'direct') connected.value = false
       scheduleReconnect()
     }
-    socket.onerror = () => socket?.close()
+    ws.onerror = () => {
+      if (socket === ws) ws.close()
+    }
   }
 
   async function connectDirect(reconnecting = false) {
@@ -90,7 +106,7 @@ export function useComfyConnection() {
   function connectProxy() {
     const backend = backendUrl.value.trim().replace(/\/$/, '')
     if (!backend) return false
-    socket?.close()
+    closeSocket(socket)
     socket = null
     backendUrl.value = backend
     connectionMode.value = 'proxy'
@@ -111,7 +127,7 @@ export function useComfyConnection() {
     localStorage.removeItem('comfy_direct_connected')
     clearTimeout(reconnectTimer)
     reconnectTimer = undefined
-    socket?.close()
+    closeSocket(socket)
     socket = null
   }
 
@@ -120,7 +136,7 @@ export function useComfyConnection() {
     initialized.value = true
     backendUrl.value = localStorage.getItem('preview_backend_url') || backendUrl.value
     directIntent.value = localStorage.getItem('comfy_direct_connected') === '1'
-    clientId.value = localStorage.getItem('comfy_client_id') || crypto.randomUUID?.() || `${Date.now()}-${Math.random()}`
+    clientId.value = localStorage.getItem('comfy_client_id') || randomId()
     localStorage.setItem('comfy_client_id', clientId.value)
     if (directIntent.value && backendUrl.value) connectDirect(true)
   }

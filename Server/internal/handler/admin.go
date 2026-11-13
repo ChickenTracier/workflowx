@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"context"
 	"log"
 	"net/http"
 	"strconv"
@@ -24,7 +25,7 @@ type AdminHandler struct {
 	modelBlockRepo   *repository.ModelBlockRepo
 	modelSummaryRepo *repository.ModelSummaryRepo
 	civitaiService   *service.CivitaiService
-	astrbotService   *service.AstrbotService
+	llmService       *service.LLMService
 }
 
 func NewAdminHandler(
@@ -33,7 +34,7 @@ func NewAdminHandler(
 	modelBlockRepo *repository.ModelBlockRepo,
 	modelSummaryRepo *repository.ModelSummaryRepo,
 	civitaiService *service.CivitaiService,
-	astrbotService *service.AstrbotService,
+	llmService *service.LLMService,
 ) *AdminHandler {
 	return &AdminHandler{
 		userRepo:         userRepo,
@@ -41,7 +42,7 @@ func NewAdminHandler(
 		modelBlockRepo:   modelBlockRepo,
 		modelSummaryRepo: modelSummaryRepo,
 		civitaiService:   civitaiService,
-		astrbotService:   astrbotService,
+		llmService:       llmService,
 	}
 }
 
@@ -381,26 +382,16 @@ func (h *AdminHandler) SummarizeModel(c *gin.Context) {
 		return
 	}
 
-	var req dto.SummarizeModelRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		app.Error(c, http.StatusBadRequest, errcode.ErrorParamInvalid)
-		return
-	}
-
-	if h.astrbotService == nil {
-		app.Error(c, http.StatusInternalServerError, errcode.ErrorInternal, "AstrBot not configured")
+	if h.llmService == nil || !h.llmService.Configured() {
+		app.Error(c, http.StatusInternalServerError, errcode.ErrorInternal, "LLM not configured: "+h.llmService.Error())
 		return
 	}
 
 	userID := middleware.GetUserID(c)
-	personaLabel := req.ConfigName
-	if req.PersonaDescriptor != "" {
-		personaLabel = req.PersonaDescriptor
-	}
 	summary := &model.ModelSummary{
 		CivitaiModelID: id,
 		Status:         "pending",
-		PersonaID:      personaLabel,
+		PersonaID:      "persona.md",
 		SummarizedBy:   userID,
 		SummarizedAt:   time.Now(),
 	}
@@ -410,12 +401,12 @@ func (h *AdminHandler) SummarizeModel(c *gin.Context) {
 		return
 	}
 
-	go h.processSummary(summary.ID, id, req.ConfigID, req.ConfigName, req.PersonaDescriptor)
+	go h.processSummary(summary.ID, id)
 
 	app.Success(c, dto.ToAdminModelSummaryResponse(summary))
 }
 
-func (h *AdminHandler) processSummary(summaryID uint, modelID int, configID, configName, personaDescriptor string) {
+func (h *AdminHandler) processSummary(summaryID uint, modelID int) {
 	h.modelSummaryRepo.UpdateStatus(summaryID, "processing", "", "")
 
 	detail, err := h.civitaiService.GetModel(int64(modelID))
@@ -425,40 +416,25 @@ func (h *AdminHandler) processSummary(summaryID uint, modelID int, configID, con
 		return
 	}
 
-	username := h.astrbotService.Username()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	defer cancel()
 	modelDesc := "Name: " + detail.Name + "\nType: " + detail.Type + "\nDescription: " + detail.Description
-
-	var sessionID string
-	if personaDescriptor != "" {
-		rawBody, err := h.astrbotService.ChatRaw(username, "", "/new", configID, configName)
-		if err != nil {
-			log.Printf("[admin] /new error: %v", err)
-		} else {
-			sessionID = service.ParseSSESessionID(rawBody)
-		}
-		if sessionID != "" {
-			h.astrbotService.Chat(username, sessionID, "persona "+personaDescriptor, configID, configName)
-		}
-	}
-
-	zhMsg := modelDesc + "\n\n请用中文总结以上模型，以 Markdown 格式输出。"
-	rawBody, errZh := h.astrbotService.ChatRaw(username, sessionID, zhMsg, configID, configName)
-	var summaryZh, summaryEn string
+	summaryZh, errZh := h.llmService.Complete(ctx, []service.ChatMessage{
+		{Role: "system", Content: h.llmService.SummaryPrompt()},
+		{Role: "user", Content: modelDesc + "\n\n请用中文总结以上模型，以 Markdown 格式输出。"},
+	}, h.llmService.SummaryModel())
 	if errZh != nil {
-		log.Printf("[admin] astrbot chat zh error: %v", errZh)
-	} else {
-		summaryZh = service.ParseSSEPlain(rawBody)
-		if sessionID == "" {
-			sessionID = service.ParseSSESessionID(rawBody)
-		}
+		log.Printf("[admin] LLM summary error: %v", errZh)
 	}
 
-	if summaryZh != "" && sessionID != "" {
-		resultEn, errEn := h.astrbotService.Chat(username, sessionID, "Please translate the above summary into English. Output in the same Markdown format.", configID, configName)
-		if errEn != nil {
-			log.Printf("[admin] astrbot chat en error: %v", errEn)
-		} else {
-			summaryEn = resultEn
+	var summaryEn string
+	if summaryZh != "" {
+		summaryEn, err = h.llmService.Complete(ctx, []service.ChatMessage{
+			{Role: "system", Content: "Translate the following model summary into English. Output only the translation in the same Markdown format."},
+			{Role: "user", Content: summaryZh},
+		}, h.llmService.SummaryModel())
+		if err != nil {
+			log.Printf("[admin] LLM translation error: %v", err)
 		}
 	}
 
@@ -468,7 +444,6 @@ func (h *AdminHandler) processSummary(summaryID uint, modelID int, configID, con
 		h.modelSummaryRepo.UpdateStatus(summaryID, "completed", summaryZh, summaryEn)
 	}
 }
-
 func (h *AdminHandler) ListModelSummaries(c *gin.Context) {
 	page, pageSize := parsePageParams(c)
 	includeHidden := c.DefaultQuery("hidden", "false") == "true"
@@ -519,36 +494,4 @@ func (h *AdminHandler) DeleteModelSummary(c *gin.Context) {
 		return
 	}
 	app.Success(c, nil)
-}
-
-func (h *AdminHandler) ListAstrbotConfigs(c *gin.Context) {
-	if h.astrbotService == nil {
-		app.Success(c, []any{})
-		return
-	}
-
-	configs, err := h.astrbotService.ListConfigs()
-	if err != nil {
-		log.Printf("[admin] astrbot configs error: %v", err)
-		app.Success(c, []any{})
-		return
-	}
-
-	app.Success(c, configs)
-}
-
-func (h *AdminHandler) ListAstrbotPersonas(c *gin.Context) {
-	if h.astrbotService == nil {
-		app.Success(c, []any{})
-		return
-	}
-
-	personas, err := h.astrbotService.ListPersonas()
-	if err != nil {
-		log.Printf("[admin] astrbot personas error: %v", err)
-		app.Success(c, []any{})
-		return
-	}
-
-	app.Success(c, personas)
 }

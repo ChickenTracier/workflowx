@@ -19,6 +19,17 @@ import (
 	"gorm.io/gorm"
 )
 
+func previewBackendRequested(c *gin.Context) bool {
+	if c.Request.Header.Get("X-Preview-Backend") != "" {
+		return true
+	}
+	if c.Query("__backend") == "" {
+		return false
+	}
+	path := c.Request.URL.Path
+	return path == "/preview/ws" || strings.HasPrefix(path, "/preview/api/") || strings.HasPrefix(path, "/preview/internal/")
+}
+
 func Setup(cfg *config.Config, db *gorm.DB, cacheDB *gorm.DB, configPath string) *gin.Engine {
 	if cfg.Server.Mode == "release" {
 		gin.SetMode(gin.ReleaseMode)
@@ -73,12 +84,9 @@ func Setup(cfg *config.Config, db *gorm.DB, cacheDB *gorm.DB, configPath string)
 
 	userHandler := handler.NewUserHandler(userRepo, workflowRepo, starRepo, civitaiFavoriteRepo, authService, cacheSvc, cfg.Upload.AvatarDir)
 
-	var astrbotSvc *service.AstrbotService
-	if cfg.Astrbot.BaseURL != "" {
-		astrbotSvc = service.NewAstrbotService(cfg.Astrbot)
-	}
-	adminHandler := handler.NewAdminHandler(userRepo, workflowRepo, modelBlockRepo, modelSummaryRepo, civitaiService, astrbotSvc)
-	comfyGPTHandler := handler.NewComfyGPTHandler(service.NewComfyGPTService(repository.NewComfyGPTRepo(db), astrbotSvc, service.NewEmbeddingService(cfg.ComfyGPT)))
+	llmSvc := service.NewLLMService(cfg.LLM, filepath.Dir(configPath))
+	adminHandler := handler.NewAdminHandler(userRepo, workflowRepo, modelBlockRepo, modelSummaryRepo, civitaiService, llmSvc)
+	comfyGPTHandler := handler.NewComfyGPTHandler(service.NewComfyGPTService(repository.NewComfyGPTRepo(db), llmSvc, service.NewEmbeddingService(cfg.ComfyGPT)))
 	publicSummaryHandler := handler.NewPublicSummaryHandler(modelSummaryRepo)
 
 	if configPath != "" {
@@ -205,8 +213,6 @@ func Setup(cfg *config.Config, db *gorm.DB, cacheDB *gorm.DB, configPath string)
 			admin.PATCH("/models/summaries/:id/hide", adminHandler.HideModelSummary)
 			admin.DELETE("/models/summaries/:id", adminHandler.DeleteModelSummary)
 
-			admin.GET("/astrbot/configs", adminHandler.ListAstrbotConfigs)
-			admin.GET("/astrbot/personas", adminHandler.ListAstrbotPersonas)
 			admin.GET("/comfygpt/settings", comfyGPTHandler.GetSettings)
 			admin.PUT("/comfygpt/settings", comfyGPTHandler.SaveSettings)
 			admin.GET("/comfygpt/status", comfyGPTHandler.Status)
@@ -228,7 +234,7 @@ func Setup(cfg *config.Config, db *gorm.DB, cacheDB *gorm.DB, configPath string)
 		c.Redirect(http.StatusMovedPermanently, "/preview/")
 	})
 	r.Any("/preview/*filepath", func(c *gin.Context) {
-		if c.Request.Header.Get("X-Preview-Backend") != "" {
+		if previewBackendRequested(c) {
 			handler.ProxyToBackend(c)
 			return
 		}
@@ -276,7 +282,7 @@ func Setup(cfg *config.Config, db *gorm.DB, cacheDB *gorm.DB, configPath string)
 	api.GET("/preview/workflow", handler.PreviewWorkflow)
 
 	r.GET("/system_stats", func(c *gin.Context) {
-		c.JSON(200, gin.H{"system": gin.H{}})
+		c.JSON(200, gin.H{"system": gin.H{"argv": []any{}}})
 	})
 	r.GET("/api/experiments", func(c *gin.Context) {
 		c.JSON(200, gin.H{})

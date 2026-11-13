@@ -58,6 +58,7 @@
 <script setup lang="ts">
 import type { GraphSnapshot, GPTProposal, PlaygroundDraft } from '~/types/playground'
 import { draftStorageKey, readDrafts, writeDrafts } from '~/utils/playgroundStorage'
+import { randomId } from '~/utils/ids'
 import { consumeSSE } from '~/utils/consumeSSE'
 
 const { t } = useLocale()
@@ -124,7 +125,7 @@ async function switchDraft(id: string) {
 async function newDraft() {
   if (chatBusy.value || applying.value) return
   await flush()
-  const draft: PlaygroundDraft = { id: crypto.randomUUID(), title: t('playground.untitled'), workflow: null, messages: [], conversation_id: crypto.randomUUID(), updated_at: new Date().toISOString() }
+  const draft: PlaygroundDraft = { id: randomId(), title: t('playground.untitled'), workflow: null, messages: [], conversation_id: randomId(), updated_at: new Date().toISOString() }
   drafts.value.push(draft)
   currentId.value = draft.id
   proposal.value = null
@@ -188,7 +189,7 @@ function onExecution(event: string, data: unknown) {
 
 function resetChat() {
   if (!current.value || chatBusy.value) return
-  current.value.conversation_id = crypto.randomUUID()
+  current.value.conversation_id = randomId()
   current.value.messages = []
   proposal.value = null
   chatProblem.value = ''

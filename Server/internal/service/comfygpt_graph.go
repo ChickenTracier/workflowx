@@ -215,6 +215,9 @@ func projectOperations(prompt map[string]dto.ComfyPromptNode, operations []dto.C
 				}
 				node.Inputs[name] = []any{op.FromID, float64(op.Output)}
 			} else {
+				if _, _, linked := promptLink(node.Inputs[name]); linked {
+					return nil, fmt.Errorf("Input %s on node %s is connected; disconnect it before changing the widget", name, op.NodeID)
+				}
 				if _, _, linked := promptLink(op.Value); linked {
 					return nil, fmt.Errorf("Use connect to modify a connection")
 				}

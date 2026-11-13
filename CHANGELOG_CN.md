@@ -1,5 +1,90 @@
 # 更新日志
 
+## v0.9.0 — OpenAI Chat Completions 与 Playground 修复
+
+### 破坏性变更
+
+- 移除 AstrBot 集成，不再读取 `astrbot.*`，改为配置 `llm.*`。
+- 移除 `/admin/astrbot/*` 和 Admin 的 Profile/Persona 选择器。ComfyGPT 与模型摘要改用文件化 Persona。
+- ComfyGPT 设置接口只保留 `enabled`。已有 `comfygpt_settings` 列保留以兼容旧库，但代码不再使用。
+
+### AI / ComfyGPT
+
+- 新增 OpenAI 兼容 Chat Completions 客户端，调用 `POST /v1/chat/completions`，支持流式、非流式回退、取消和有限错误体。
+- ComfyGPT 和模型摘要共用 `llm.*`；`llm.api_key` 可用 `LLM_API_KEY` 覆盖。
+- 新增 `configurations/persona.md` 用于模型摘要，`configurations/comfygpt.md` 用于 Playground；路径相对 `config.yaml` 解析。
+- ComfyGPT 改为把对话历史作为 messages 发送，不再创建 AstrBot session；图校验、修复重试、并发限制和草稿隔离保持不变。
+- Admin 模型摘要使用配置的 Persona，并通过两次请求分别生成中英文摘要。
+- Admin `/comfygpt` 展示当前模型和配置状态；状态检查不再在页面加载时调用 Embedding API。
+
+### Playground
+
+- 移除硬编码 API 地址，改用 `NUXT_PUBLIC_API_BASE`。HTTPS 页面必须使用 HTTPS API。
+- `graphRevision` 在 HTTP LAN 等非安全上下文中 `crypto.subtle` 不可用时使用确定性 fallback。
+- `crypto.randomUUID` 不可用时，Client 请求和草稿 ID 使用 fallback。
+- 修复 WebSocket 重连竞态：旧 `onclose`/`onerror` 不会再清空或关闭新 socket。
+- snapshot 失败不再阻断连接或切换预览后端。
+- ready 监听提前到挂载前，避免丢失过早的 ready 事件。
+- `/system_stats` 返回 `system.argv: []`，避免预览前端在 `argv.includes` 处抛错。
+- 工作流详情页保留只读 `?preview=1`，Playground 保留 `?mode=playground`。
+
+### 升级注意
+
+- 删除 `astrbot.*` 并新增 `llm.*`；修改配置或 Persona 文件后重启服务。
+- 对话需要 Chat Completions 兼容端点；本次不实现 Responses API。
+- Client 构建需设置 `NUXT_PUBLIC_API_BASE`。HTTPS 部署使用 HTTPS API，HTTP LAN 部署使用 HTTP origin。
+- 重新构建 `frontend/dist` 并替换 `Server/preview/static`，保留 `preview/object_info.json` 和 `preview/minimal`。
+- `Server/config.yaml`、`Server/preview/static` 和本地 `.env` 不提交。
+
+## v0.8.0 — ComfyUI Playground、ComfyGPT 与 Preview 升级 / 2026-10-23
+
+### Playground
+
+- 新增 `/playground`：复用同一份 ComfyUI 编辑器，支持 Direct/Proxy 连接、GUI/API JSON 导入导出，并交接给现有上传页发布
+- 本地草稿按登录身份隔离，保存标题、工作流、对话和后端连接信息；支持新建、切换、删除草稿
+- 草稿读取失败时阻止写回，避免覆盖损坏的原始存储
+- 草稿加载串行化并丢弃过期响应，快速切换时旧草稿不会覆盖当前画布
+- 已连接 ComfyUI 时进入 Playground，iframe 立即带上后端地址，不再先创建离线编辑器
+
+### ComfyGPT
+
+- 用户端新增 ComfyGPT 对话，支持 generate、edit、explain、diagnose、SSE 流式输出和取消
+- 图修改以 `add_node`、`remove_node`、`set_widget`、`connect`、`disconnect` 提案执行，绑定草稿与 SHA-256 revision，校验失败整体回滚
+- 已连接输入上的 `set_widget` 会要求先断开连接，前后端校验保持一致
+- ComfyGPT 会话按用户、草稿和对话隔离，30 分钟空闲过期，并限制活跃请求和会话数量
+- Admin 新增 `/comfygpt`：绑定 AstrBot Profile/Persona、查看提示词、服务状态和独立流式测试
+
+### Embedding
+
+- Embedding 改为 OpenAI 兼容云端 `/v1/embeddings`，支持 `embedding_api_key` 配置和 `COMFYGPT_EMBEDDING_API_KEY` 环境变量覆盖
+- 移除 `embedding_format`、Ollama 和本地 CPU embedding 分支，AstrBot 只负责 Chat
+- 保留目录向量缓存、批量请求、余弦 Top-K 和核心节点补充逻辑
+
+### Preview / ComfyUI frontend
+
+- 自定义 ComfyUI 前端升级到 **1.57.0**，保留旧 Preview 的 `?preview=1` 模式和缺失模型桥接
+- 新增 Playground 模式，并保留 Direct 模式下的模块映射，避免加载第二个 ComfyUI app
+- Proxy 模式支持 WebSocket 和媒体 URL 的 `__backend` 转发；`/preview/` 文档入口不会被误代理到 ComfyUI
+- 修复已连接状态下 iframe 后端同步、结果媒体 404 和 Proxy WebSocket 无法连接的问题
+
+### 修复
+
+- 工作流更新不再删除并重建模型引用，原样提交 GUI JSON 不会丢失精确 model/version/file 绑定
+- 封禁账号无法再次登录，已有 JWT 也无法访问受保护接口
+- 已连接输入上的 AI 参数修改不再出现“校验成功但执行图未改变”
+- 快速切换草稿时旧加载不会覆盖新草稿
+- Proxy 模式下的结果图片/视频和实时执行状态恢复正常
+
+### 升级注意
+
+- 需要新增 `comfygpt.*` 配置；`embedding_format` 已移除，改用 `embedding_base_url`、`embedding_model`、`embedding_api_key` 和 `embedding_timeout`
+- AstrBot API Key 至少需要 `chat`、`config`、`persona` scope；ComfyGPT 使用独立的 Profile/Persona 会话
+- 部署时必须将完整的 `frontend/dist` 替换 `Server/preview/static`，并保留 `Server/preview/object_info.json` 和 `preview/minimal`
+- `Server/preview/static` 和 `object_info.json` 被 `.gitignore` 忽略，不能只依赖 Git 拉取
+- Go 启动时 AutoMigrate 会创建 `comfygpt_settings` 表
+- 生产环境建议设置 `server.mode: release`
+- 本次只阻止更新时继续丢失模型绑定；历史旧工作流中已经错误的 `model_refs` 不会自动修复
+
 ## v0.7.6 — 客户端体验与服务端修复 / 2026-09-18
 
 - **可靠的 AstrBot 错误处理**：Go 服务端现在会报告 HTTP 200 JSON 错误响应，不再将其静默当作空 SSE 输出

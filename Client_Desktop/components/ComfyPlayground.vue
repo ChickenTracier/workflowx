@@ -23,6 +23,8 @@
 
 <script setup lang="ts">
 import type { GraphSnapshot, GraphOperation, NodeDefinition, PromptNode } from '~/types/playground'
+import { randomId } from '~/utils/ids'
+import { toPlain } from '~/utils/plain'
 
 const props = defineProps<{ workflow: Record<string, unknown> | null; draftId: string }>()
 const emit = defineEmits<{ snapshot: [GraphSnapshot, string]; ready: []; execution: [string, unknown] }>()
@@ -47,11 +49,11 @@ const frameURL = computed(() => `${config.public.apiBase}/preview/workflow?mode=
 function request(action: string, payload?: Record<string, unknown>): Promise<unknown> {
   const target = frame.value?.contentWindow
   if (!target || !ready.value) return Promise.reject(new Error(t('playground.notReady')))
-  const requestId = crypto.randomUUID()
+  const requestId = randomId()
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => { pending.delete(requestId); reject(new Error(t('playground.requestTimeout'))) }, 30000)
     pending.set(requestId, { resolve, reject, timer })
-    target.postMessage({ type: 'workflow-preview/request', requestId, action, ...(payload ? { payload } : {}) }, new URL(frameURL.value, location.href).origin)
+    target.postMessage(toPlain({ type: 'workflow-preview/request', requestId, action, ...(payload ? { payload } : {}) }), new URL(frameURL.value, location.href).origin)
   })
 }
 
@@ -116,10 +118,14 @@ async function receive(event: MessageEvent) {
 }
 
 async function connect() {
+  if (ready.value) {
+    try { await snapshot() }
+    catch (error) { problem.value = error instanceof Error ? error.message : t('errors.loadFailed') }
+  }
   try {
-    if (ready.value) await snapshot()
     const connected = comfy.connectionMode.value === 'direct' ? await comfy.connectDirect() : comfy.connectProxy()
-    if (!connected) problem.value = comfy.connectionError.value || t('workflows.connectFailed')
+    if (connected) problem.value = ''
+    else problem.value = comfy.connectionError.value || t('workflows.connectFailed')
   } catch (error) { problem.value = error instanceof Error ? error.message : t('workflows.connectFailed') }
 }
 
@@ -127,7 +133,8 @@ watch(() => [comfy.connected.value, comfy.backendUrl.value, comfy.connectionMode
   const desired = connected ? backend : ''
   if (desired === frameBackend.value && mode === frameMode.value) return
   if (ready.value) {
-    try { await snapshot() } catch (error) { problem.value = error instanceof Error ? error.message : t('errors.loadFailed'); return }
+    try { await snapshot() }
+    catch (error) { problem.value = error instanceof Error ? error.message : t('errors.loadFailed') }
   }
   ready.value = false
   usable.value = false
@@ -138,7 +145,7 @@ watch(() => [comfy.connected.value, comfy.backendUrl.value, comfy.connectionMode
 watch(() => props.draftId, () => {
   if (ready.value) load(props.workflow || blank).catch(error => { problem.value = error.message })
 })
-onMounted(() => { window.addEventListener('message', receive) })
+onBeforeMount(() => { window.addEventListener('message', receive) })
 onUnmounted(() => {
   window.removeEventListener('message', receive)
   clearTimeout(savingTimer)

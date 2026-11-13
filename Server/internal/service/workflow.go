@@ -159,16 +159,6 @@ func (s *WorkflowService) Update(userID uint, workflowID uint, title, descriptio
 		return nil, err
 	}
 
-	if workflowJSON != nil && *workflowJSON != "" {
-		if err := s.modelRefRepo.DeleteByWorkflow(workflowID); err != nil {
-			return nil, err
-		}
-		refs := s.extractModelRefs(workflowID, *workflowJSON)
-		if err := s.modelRefRepo.BatchCreate(refs); err != nil {
-			return nil, err
-		}
-	}
-
 	return w, nil
 }
 

@@ -18,6 +18,7 @@ var (
 	ErrUserExists       = errors.New("username or email already exists")
 	ErrInvalidCreds     = errors.New("invalid credentials")
 	ErrUserNotFound     = errors.New("user not found")
+	ErrUserBanned       = errors.New("user is banned")
 	ErrEmailNotVerified = errors.New("email not verified")
 )
 
@@ -82,6 +83,9 @@ func (s *AuthService) Login(username, password string) (*model.User, string, str
 
 	if err := bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(password)); err != nil {
 		return nil, "", "", ErrInvalidCreds
+	}
+	if user.IsBanned {
+		return nil, "", "", ErrUserBanned
 	}
 
 	accessToken, err := s.generateToken(user.ID, user.Username, s.jwtCfg.AccessTTL)

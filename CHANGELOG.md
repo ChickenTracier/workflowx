@@ -9,6 +9,8 @@
 - Proposals can now declare missing models with download links. They remain reviewable but cannot be applied until the files are installed
 - Added server-side conversation history with list, open, rename, delete, and continuation support; local drafts remain a cache
 - Streaming now emits reasoning/thinking and tool-call events; reasoning and tool traces are saved for history
+- History messages render Markdown and structured tool cards; old stringified tool payloads remain readable
+- Historical proposals are restored when reopening a conversation; generated workflows can be loaded into the canvas, while stale edit proposals require regeneration
 
 ### Upgrade Notes
 

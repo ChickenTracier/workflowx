@@ -9,7 +9,7 @@ export default {
     chatHint: '描述需要的工作流，或选择修改、解释、排错。连接 ComfyUI 后可以使用实际节点与模型。',
     resetChat: '新对话', history: "对话记录", newConversation: "新对话", thinking: "思考过程", tools: "工具调用", missingModels: "缺失模型", loadWorkflow: "载入已生成工作流",  download: "下载",  you: '你', action: '任务类型', message: '消息', messagePlaceholder: '例如：创建一个文生图工作流，尺寸 512×512…',
     send: '发送', stop: '停止', stopped: '已停止', stopBeforeSwitch: '请先停止当前对话请求',
-    apply: '应用到画布', applied: '已应用到画布', running: '执行中', completed: '执行完成', executionFailed: '执行失败',
+    apply: '应用到画布', applied: '已应用到画布', running: '执行中', completed: '执行完成', executionFailed: '执行失败', downloadUnavailable: '没有找到这些模型的可下载来源',
     actions: { generate: '生成工作流', edit: '修改当前工作流', explain: '解释工作流', diagnose: '分析执行错误' },
     phase: { retrieving: '检索节点中…', session: '初始化专用 Persona…', generating: '生成响应中…', repairing: '校验并修正中…' },
   },

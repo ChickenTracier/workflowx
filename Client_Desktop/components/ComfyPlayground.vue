@@ -88,6 +88,15 @@ async function catalog(): Promise<Record<string, NodeDefinition>> {
   return result as Record<string, NodeDefinition>
 }
 
+async function missingModels(): Promise<Record<string, unknown>[]> {
+  const result = await request('refreshMissingModels') as { candidates?: unknown }
+  return Array.isArray(result?.candidates) ? result.candidates as Record<string, unknown>[] : []
+}
+
+async function applyInstalledModel(payload: { nodeId: string | number; widgetName: string; relativeFilename: string; directory?: string }) {
+  await request('applyInstalledModel', payload)
+}
+
 async function apply(revision: string, operations?: GraphOperation[], workflow?: Record<string, PromptNode>) {
   const draftId = props.draftId
   const result = asSnapshot(await request(workflow ? 'applyWorkflow' : 'applyGraphOperations', workflow ? { revision, workflow, draft_id: draftId } : { revision, operations, draft_id: draftId }))
@@ -152,5 +161,5 @@ onUnmounted(() => {
   for (const waiter of pending.values()) { clearTimeout(waiter.timer); waiter.reject(new Error(t('playground.editorClosed'))) }
   pending.clear()
 })
-defineExpose({ snapshot, load, catalog, apply, ready: usable })
+defineExpose({ snapshot, load, catalog, apply, missingModels, applyInstalledModel, ready: usable })
 </script>

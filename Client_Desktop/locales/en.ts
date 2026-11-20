@@ -9,7 +9,7 @@ export default {
     chatHint: 'Describe a workflow, or select edit, explain, or diagnose. Connect ComfyUI to use its installed nodes and models.',
     resetChat: 'New chat', history: "History", newConversation: "New conversation", thinking: "Thinking", tools: "Tool calls", missingModels: "Missing models", loadWorkflow: "Load generated workflow",  download: "Download",  you: 'You', action: 'Task', message: 'Message', messagePlaceholder: 'For example: create a text-to-image workflow at 512×512…',
     send: 'Send', stop: 'Stop', stopped: 'Stopped', stopBeforeSwitch: 'Stop the current chat request first',
-    apply: 'Apply to canvas', applied: 'Applied to canvas', running: 'Running', completed: 'Execution completed', executionFailed: 'Execution failed',
+    apply: 'Apply to canvas', applied: 'Applied to canvas', running: 'Running', completed: 'Execution completed', executionFailed: 'Execution failed', downloadUnavailable: 'No downloadable source was found for these models',
     actions: { generate: 'Generate workflow', edit: 'Edit current workflow', explain: 'Explain workflow', diagnose: 'Diagnose execution error' },
     phase: { retrieving: 'Retrieving nodes…', session: 'Initializing dedicated persona…', generating: 'Generating response…', repairing: 'Validating and repairing…' },
   },

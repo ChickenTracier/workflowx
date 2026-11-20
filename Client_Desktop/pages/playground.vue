@@ -18,7 +18,7 @@
     </div>
     <ClientOnly>
       <div v-if="current" class="flex min-h-0 flex-1 gap-3">
-        <ComfyPlayground ref="editor" class="min-w-0 flex-1" :draft-id="current.id" :workflow="current.workflow" @ready="syncMissingBindings" @snapshot="saveSnapshot" @execution="onExecution" />
+        <ComfyPlayground ref="editor" class="min-w-0 flex-1" :draft-id="current.id" :workflow="current.workflow" @snapshot="saveSnapshot" @execution="onExecution" />
         <aside v-if="showChat" class="flex w-80 max-w-[45vw] shrink-0 flex-col overflow-hidden rounded-xl border border-default bg-default sm:w-96">
           <div class="flex items-center gap-2 border-b border-default p-3">
             <UIcon name="i-lucide-sparkles" class="size-4 text-primary" /><span class="font-semibold">ComfyGPT</span>
@@ -66,7 +66,7 @@
                 class="mt-2"
                 :label="t('workflows.downloadMissingModels').replace('{count}', String(missingModels.length))"
                 :loading="downloadingModels"
-                :disabled="!comfy.connected.value || !comfy.downloaderAvailable.value"
+                :disabled="!comfy.connected.value || !comfy.downloaderAvailable.value || applying || chatBusy"
                 icon="i-lucide-download"
                 size="xs"
                 @click="downloadMissingModels"
@@ -286,27 +286,31 @@ async function resolveDownloadSource(missing: MissingModel) {
 
 async function downloadMissingModels() {
   const models = missingModels.value
-  if (!models.length || downloadingModels.value) return
+  if (!models.length || downloadingModels.value || applying.value) return
   downloadingModels.value = true
   try {
     const wasApplied = workflowApplied.value
     if (!wasApplied && proposal.value) await applyProposal()
     if (!workflowApplied.value) return
     if (wasApplied) await syncMissingBindings()
-    const queued = new Set<string>()
+    const artifacts = new Map<string, { source: NonNullable<Awaited<ReturnType<typeof resolveDownloadSource>>>; bindings: ModelBinding[] }>()
     for (const missing of models) {
       const source = await resolveDownloadSource(missing)
       if (!source) continue
       const key = `${source.model_id}:${source.version_id}:${source.file_id}`
-      if (queued.has(key)) continue
-      queued.add(key)
+      const artifact = artifacts.get(key)
+      const bindings = matchingBindings(missingBindings.value, missing)
+      if (artifact) artifact.bindings.push(...bindings)
+      else artifacts.set(key, { source, bindings })
+    }
+    for (const { source, bindings } of artifacts.values()) {
       await downloads.enqueueManifest({
         ...source,
         context_id: `playground:${current.value?.id || ''}`,
-        bindings: matchingBindings(missingBindings.value, missing),
+        bindings,
       })
     }
-    if (!queued.size) throw new Error(t('playground.downloadUnavailable'))
+    if (!artifacts.size) throw new Error(t('playground.downloadUnavailable'))
     toast.success(t('downloads.queued'))
   } catch (error) {
     toast.error(error instanceof Error ? error.message : t('errors.downloadFailed'))

@@ -39,11 +39,7 @@
               </details>
               <details v-if="historyTools(message).length" class="mt-2 text-xs text-muted">
                 <summary class="cursor-pointer">{{ t('playground.tools') }}</summary>
-                <div v-for="(tool, toolIndex) in historyTools(message)" :key="toolIndex" class="mt-2 rounded-md border border-default bg-default/40 p-2">
-                  <p class="font-medium text-default">{{ tool.name }}</p>
-                  <pre v-if="tool.arguments" class="mt-1 max-h-32 overflow-auto whitespace-pre-wrap break-words">{{ tool.arguments }}</pre>
-                  <pre v-if="tool.result" class="mt-1 max-h-32 overflow-auto whitespace-pre-wrap break-words">{{ toolResultText(tool.result) }}</pre>
-                </div>
+                <ToolCallCard v-for="(tool, toolIndex) in historyTools(message)" :key="toolIndex" :tool="tool" />
               </details>
             </div>
             <p v-if="chatBusy" class="text-xs text-muted">{{ t(`playground.phase.${phase}`) }}</p>
@@ -52,7 +48,7 @@
               <MarkdownMessage class="mt-2 max-h-56 overflow-auto" :content="thinkingText" />
             </details>
             <div v-if="toolTrace.length && chatBusy" class="space-y-1 text-xs text-muted">
-              <p v-for="(tool, index) in toolTrace" :key="index">{{ tool.status === 'running' ? '…' : '✓' }} {{ tool.name }}</p>
+              <ToolCallCard v-for="(tool, index) in toolTrace" :key="index" :tool="tool" :status="tool.status" />
             </div>
             <pre v-if="streamText && chatBusy" class="max-h-40 overflow-auto whitespace-pre-wrap break-words text-xs text-muted">{{ streamText }}</pre>
             <div v-if="proposal" class="rounded-lg border border-primary/30 bg-primary/5 p-3">
@@ -65,7 +61,7 @@
                   <span v-if="missing.file_name" class="block text-muted">{{ missing.file_name }}</span>
                 </p>
               </div>
-              <UButton v-if="proposal.workflow || proposal.operations?.length" :label="historicalProposal && proposal.workflow ? t('playground.loadWorkflow') : t('playground.apply')" :loading="applying" :disabled="!editorReady || chatBusy || Boolean(proposal.missing_models?.length)" icon="i-lucide-check" @click="applyProposal" />
+              <UButton v-if="proposal.workflow || proposal.operations?.length" :label="historicalProposal && proposal.workflow ? t('playground.loadWorkflow') : t('playground.apply')" :loading="applying" :disabled="!editorReady || chatBusy" icon="i-lucide-check" @click="applyProposal" />
             </div>
             <p v-if="chatProblem" role="alert" class="text-sm text-error">{{ chatProblem }}</p>
           </div>
@@ -118,7 +114,7 @@ const saveProblem = ref('')
 const proposal = ref<GPTProposal | null>(null)
 const historicalProposal = ref(false)
 const thinkingText = ref('')
-const toolTrace = ref<{ name: string; status: string; arguments?: string }[]>([])
+const toolTrace = ref<{ name: string; status: string; arguments?: string; result?: unknown }[]>([])
 const conversations = ref<ConversationSummary[]>([])
 const executionState = ref('')
 let executionError: unknown = null
@@ -309,7 +305,10 @@ async function sendChat() {
       else if (event === 'tool_call') toolTrace.value.push({ name: String(data.name || 'tool'), status: 'running', arguments: String(data.arguments || '') })
       else if (event === 'tool_result') {
         const tool = toolTrace.value.find(item => item.name === String(data.name || 'tool') && item.status === 'running')
-        if (tool) tool.status = 'done'
+        if (tool) {
+          tool.status = 'done'
+          tool.result = data.result
+        }
       }
       else if (event === 'error') throw new Error(String(data.message || t('errors.loadFailed')))
       else if (event === 'proposal') {
@@ -333,10 +332,6 @@ async function sendChat() {
 
 async function applyProposal() {
   if (!proposal.value || !editor.value) return
-  if (proposal.value.missing_models?.length) {
-    chatProblem.value = t('playground.missingModels')
-    return
-  }
   applying.value = true
   try {
     if (historicalProposal.value && proposal.value.workflow && !proposal.value.operations?.length) {
@@ -355,10 +350,7 @@ function historyTools(message: { tool_calls?: string; tool_result?: string }) {
   return parseTools(message.tool_calls, message.tool_result)
 }
 
-function toolResultText(value: unknown) {
-  if (typeof value === 'string') return value
-  return JSON.stringify(value, null, 2)
-}
+
 
 onMounted(async () => {
   if (token.value) {

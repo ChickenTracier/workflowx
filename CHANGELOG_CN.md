@@ -11,6 +11,8 @@
 - 流式输出新增 reasoning/thinking 和 tool call 事件；reasoning 与工具轨迹会保存，便于回看
 - 历史消息支持 Markdown 和结构化工具卡片；旧版字符串化工具数据仍可兼容读取
 - 重新打开对话会恢复历史 proposal；已生成的完整工作流可直接载入画布，过期的 edit proposal 需要重新生成
+- 工具轨迹改为可读卡片，原始 JSON 默认折叠；缺失模型警告不再阻止应用 proposal
+- Playground/Preview 嵌入模式不再自动打开首次运行的模板库或引导提示
 
 ### 升级注意
 

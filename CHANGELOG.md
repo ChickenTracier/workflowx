@@ -11,6 +11,8 @@
 - Streaming now emits reasoning/thinking and tool-call events; reasoning and tool traces are saved for history
 - History messages render Markdown and structured tool cards; old stringified tool payloads remain readable
 - Historical proposals are restored when reopening a conversation; generated workflows can be loaded into the canvas, while stale edit proposals require regeneration
+- Tool traces now render as readable cards with raw payloads collapsed; missing-model warnings no longer block applying a proposal
+- Embedded Playground/Preview no longer opens the first-run template browser or nudge
 
 ### Upgrade Notes
 

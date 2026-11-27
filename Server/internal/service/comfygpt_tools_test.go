@@ -40,3 +40,21 @@ func TestInstalledModelsAndMissingModelValidation(t *testing.T) {
 		t.Fatal("Undeclared missing model should be rejected")
 	}
 }
+
+func TestSameModelFileMatchesDownloaderInstallName(t *testing.T) {
+	cases := []struct {
+		wanted    string
+		installed string
+		match     bool
+	}{
+		{"model.safetensors", "123-model.safetensors", true},
+		{`sub\model.safetensors`, "123-model.safetensors", true},
+		{"model.safetensors", "v2-model.safetensors", false},
+		{"other.safetensors", "123-model.safetensors", false},
+	}
+	for _, test := range cases {
+		if got := sameModelFile(test.wanted, test.installed); got != test.match {
+			t.Fatalf("sameModelFile(%q, %q) = %v, want %v", test.wanted, test.installed, got, test.match)
+		}
+	}
+}

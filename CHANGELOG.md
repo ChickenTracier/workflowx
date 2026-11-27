@@ -13,6 +13,7 @@
 - Historical proposals are restored when reopening a conversation; generated workflows can be loaded into the canvas, while stale edit proposals require regeneration
 - Tool traces now render as readable cards with raw payloads collapsed; missing-model warnings no longer block applying a proposal
 - Playground can download missing models into ComfyUI and automatically replace the corresponding graph values once a download completes
+- Missing models installed as `<file_id>-<name>` are now recognized and automatically rewritten in Playground and workflow previews
 - Embedded Playground/Preview no longer opens the first-run template browser or nudge
 
 ### Upgrade Notes

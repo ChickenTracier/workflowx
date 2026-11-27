@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"strconv"
 	"strings"
 
 	"wf-server/internal/dto"
@@ -27,6 +28,76 @@ func inputType(spec []json.RawMessage) string {
 		return name
 	}
 	return "COMBO"
+}
+
+func comboChoices(spec []json.RawMessage) []any {
+	var choices []any
+	if len(spec) == 0 {
+		return nil
+	}
+	_ = json.Unmarshal(spec[0], &choices)
+	if len(choices) == 0 && len(spec) > 1 {
+		var options struct {
+			Options []any `json:"options"`
+		}
+		_ = json.Unmarshal(spec[1], &options)
+		choices = options.Options
+	}
+	return choices
+}
+
+func normalizedFileBase(value string) string {
+	value = strings.ToLower(strings.ReplaceAll(strings.TrimSpace(value), "\\", "/"))
+	if index := strings.LastIndex(value, "/"); index >= 0 {
+		value = value[index+1:]
+	}
+	return value
+}
+
+var modelFileExtensions = []string{
+	".safetensors", ".ckpt", ".pt", ".pth", ".bin", ".sft", ".onnx", ".gguf",
+}
+
+func isModelFileName(value string) bool {
+	for _, extension := range modelFileExtensions {
+		if strings.HasSuffix(value, extension) {
+			return true
+		}
+	}
+	return false
+}
+
+// installedChoice maps a missing filename to the downloader's
+// "<file_id>-<name>" install, preferring the highest file id.
+func installedChoice(choices []any, value any) (any, bool) {
+	wanted, ok := value.(string)
+	if !ok {
+		return nil, false
+	}
+	wantedBase := normalizedFileBase(wanted)
+	if !isModelFileName(wantedBase) {
+		return nil, false
+	}
+	bestID := int64(-1)
+	var best any
+	for _, choice := range choices {
+		candidate, ok := choice.(string)
+		if !ok {
+			continue
+		}
+		base := normalizedFileBase(candidate)
+		index := strings.IndexByte(base, '-')
+		if index <= 0 || !isModelFileName(base) || normalizedFileBase(base[index+1:]) != wantedBase {
+			continue
+		}
+		fileID, err := strconv.ParseInt(base[:index], 10, 64)
+		if err != nil || fileID <= bestID {
+			continue
+		}
+		bestID = fileID
+		best = choice
+	}
+	return best, bestID >= 0
 }
 
 func promptLink(value any) (string, int, bool) {
@@ -117,15 +188,7 @@ func validatePrompt(prompt map[string]dto.ComfyPromptNode, catalog map[string]dt
 					add("error", id, name, "Expected a boolean value")
 				}
 			case "COMBO":
-				var choices []any
-				_ = json.Unmarshal(spec[0], &choices)
-				if len(choices) == 0 && len(spec) > 1 {
-					var options struct {
-						Options []any `json:"options"`
-					}
-					_ = json.Unmarshal(spec[1], &options)
-					choices = options.Options
-				}
+				choices := comboChoices(spec)
 				if len(choices) == 0 {
 					add("warning", id, name, "No options are available; configure this input in ComfyUI")
 				} else {
@@ -136,6 +199,12 @@ func validatePrompt(prompt map[string]dto.ComfyPromptNode, catalog map[string]dt
 						if string(candidate) == string(encoded) {
 							found = true
 							break
+						}
+					}
+					if !found {
+						if resolved, ok := installedChoice(choices, value); ok {
+							node.Inputs[name] = resolved
+							found = true
 						}
 					}
 					if !found {
@@ -236,6 +305,41 @@ func projectOperations(prompt map[string]dto.ComfyPromptNode, operations []dto.C
 	return projected, nil
 }
 
+func canonicalizeOperations(request dto.ComfyGPTRequest, proposal *dto.ComfyGPTProposal) {
+	added := map[string]string{}
+	for _, op := range proposal.Operations {
+		if op.Op == "add_node" {
+			added[op.NodeID] = op.ClassType
+		}
+	}
+	for index := range proposal.Operations {
+		op := &proposal.Operations[index]
+		if op.Op != "set_widget" || op.WidgetName == "" {
+			continue
+		}
+		classType := op.ClassType
+		if classType == "" {
+			classType = added[op.NodeID]
+		}
+		if classType == "" {
+			if node, ok := request.Prompt[op.NodeID]; ok {
+				classType = node.ClassType
+			}
+		}
+		definition, ok := request.Catalog[classType]
+		if !ok {
+			continue
+		}
+		spec, ok := inputSpec(definition, op.WidgetName)
+		if !ok || inputType(spec) != "COMBO" {
+			continue
+		}
+		if resolved, ok := installedChoice(comboChoices(spec), op.Value); ok {
+			op.Value = resolved
+		}
+	}
+}
+
 func validateProposal(request dto.ComfyGPTRequest, proposal *dto.ComfyGPTProposal) error {
 	proposal.Action, proposal.BaseRevision = request.Action, request.Revision
 	var prompt map[string]dto.ComfyPromptNode
@@ -255,6 +359,7 @@ func validateProposal(request dto.ComfyGPTRequest, proposal *dto.ComfyGPTProposa
 		if len(proposal.Operations) == 0 && request.Action == "diagnose" {
 			return nil
 		}
+		canonicalizeOperations(request, proposal)
 		var err error
 		prompt, err = projectOperations(request.Prompt, proposal.Operations, request.Catalog)
 		if err != nil {

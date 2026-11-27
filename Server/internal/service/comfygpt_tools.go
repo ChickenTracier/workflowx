@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"wf-server/internal/dto"
@@ -246,5 +247,21 @@ func sameModelFile(wanted, installed string) bool {
 	if wanted == "" || installed == "" {
 		return false
 	}
-	return wanted == installed || filepath.Base(wanted) == filepath.Base(installed)
+	if wanted == installed || filepath.Base(wanted) == filepath.Base(installed) {
+		return true
+	}
+	return filepath.Base(wanted) == installedBaseName(installed)
+}
+
+// installedBaseName strips the downloader's "<file_id>-" install prefix.
+func installedBaseName(name string) string {
+	base := filepath.Base(name)
+	index := strings.IndexByte(base, '-')
+	if index <= 0 {
+		return base
+	}
+	if _, err := strconv.ParseInt(base[:index], 10, 64); err != nil {
+		return base
+	}
+	return base[index+1:]
 }

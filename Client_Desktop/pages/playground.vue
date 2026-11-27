@@ -259,6 +259,14 @@ async function syncMissingBindings() {
   } catch { /* ComfyUI is not connected or the graph is not ready */ }
 }
 
+function pruneMissingModels() {
+  if (!workflowApplied.value) return
+  const names = new Set(missingBindings.value.map(binding => modelBaseName(binding.name)))
+  missingModels.value = missingModels.value.filter(item =>
+    names.has(modelBaseName(item.name)) || names.has(modelBaseName(item.file_name || ''))
+  )
+}
+
 async function resolveDownloadSource(missing: MissingModel) {
   let version: any
   const versionId = civitaiVersionId(missing.download_url)
@@ -285,14 +293,19 @@ async function resolveDownloadSource(missing: MissingModel) {
 }
 
 async function downloadMissingModels() {
-  const models = missingModels.value
-  if (!models.length || downloadingModels.value || applying.value) return
+  if (!missingModels.value.length || downloadingModels.value || applying.value) return
   downloadingModels.value = true
   try {
     const wasApplied = workflowApplied.value
     if (!wasApplied && proposal.value) await applyProposal()
     if (!workflowApplied.value) return
     if (wasApplied) await syncMissingBindings()
+    pruneMissingModels()
+    const models = missingModels.value
+    if (!models.length) {
+      toast.success(t('workflows.noMissingModels'))
+      return
+    }
     const artifacts = new Map<string, { source: NonNullable<Awaited<ReturnType<typeof resolveDownloadSource>>>; bindings: ModelBinding[] }>()
     for (const missing of models) {
       const source = await resolveDownloadSource(missing)
@@ -473,6 +486,7 @@ async function applyProposal() {
     workflowApplied.value = true
     toast.success(t('playground.applied'))
     await syncMissingBindings()
+    pruneMissingModels()
   } catch (error) { chatProblem.value = error instanceof Error ? error.message : t('errors.loadFailed') }
   finally { applying.value = false }
 }

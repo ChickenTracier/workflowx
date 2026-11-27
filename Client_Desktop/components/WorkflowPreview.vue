@@ -219,7 +219,7 @@ function bridgeRequest(action: 'refreshMissingModels' | 'applyInstalledModel', p
   })
 }
 
-async function checkModels() {
+async function checkModels(silent = false) {
   checkingModels.value = true
   try {
     const result = await bridgeRequest('refreshMissingModels')
@@ -235,11 +235,11 @@ async function checkModels() {
       }))
       .filter((candidate: any): candidate is MissingModel => Boolean(candidate.ref))
     missingModels.value = (await Promise.all(matched.map(resolveLegacyFile))).filter(Boolean) as MissingModel[]
-    toast.success(missingModels.value.length
+    if (!silent) toast.success(missingModels.value.length
       ? t('workflows.missingModelsFound').replace('{count}', String(missingModels.value.length))
       : t('workflows.noMissingModels'))
   } catch (error: any) {
-    toast.error(error.message || t('errors.loadFailed'))
+    if (!silent) toast.error(error.message || t('errors.loadFailed'))
   } finally {
     checkingModels.value = false
   }
@@ -277,7 +277,11 @@ async function downloadMissingModels() {
 function receiveReady(event: MessageEvent) {
   if (event.source === previewFrame.value?.contentWindow
     && event.origin === new URL(previewUrl.value, window.location.href).origin
-    && event.data?.type === 'workflow-preview/ready') bridgeReady.value = true
+    && event.data?.type === 'workflow-preview/ready'
+    && !bridgeReady.value) {
+    bridgeReady.value = true
+    if (connected.value) void checkModels(true)
+  }
 }
 
 let stopCompleted: (() => void) | undefined

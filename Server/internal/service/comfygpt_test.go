@@ -63,6 +63,59 @@ func TestComfyGraphOperationsAndValidation(t *testing.T) {
 	}
 }
 
+func TestValidateProposalUsesInstalledDownloaderAlias(t *testing.T) {
+	catalog := map[string]dto.ComfyNodeDefinition{
+		"CheckpointLoaderSimple": {
+			Input: map[string]map[string]json.RawMessage{
+				"required": {"ckpt_name": json.RawMessage(`[["100-model.safetensors","200-model.safetensors"]]`)},
+			},
+		},
+	}
+	proposal := &dto.ComfyGPTProposal{
+		Message: "Use the installed file",
+		Workflow: map[string]dto.ComfyPromptNode{
+			"1": {ClassType: "CheckpointLoaderSimple", Inputs: map[string]any{"ckpt_name": "model.safetensors"}},
+		},
+	}
+	request := dto.ComfyGPTRequest{Action: "generate", Revision: "revision-1", Catalog: catalog}
+	if err := validateProposal(request, proposal); err != nil {
+		t.Fatal(err)
+	}
+	if got := proposal.Workflow["1"].Inputs["ckpt_name"]; got != "200-model.safetensors" {
+		t.Fatalf("Installed alias was not applied: %#v", got)
+	}
+}
+
+func TestValidateProposalCanonicalizesEditWidget(t *testing.T) {
+	catalog := map[string]dto.ComfyNodeDefinition{
+		"CheckpointLoaderSimple": {
+			Input: map[string]map[string]json.RawMessage{
+				"required": {"ckpt_name": json.RawMessage(`[["123-model.safetensors"]]`)},
+			},
+		},
+	}
+	request := dto.ComfyGPTRequest{
+		Action:   "edit",
+		Revision: "revision-1",
+		Catalog:  catalog,
+		Prompt: map[string]dto.ComfyPromptNode{
+			"1": {ClassType: "CheckpointLoaderSimple", Inputs: map[string]any{"ckpt_name": "old-model.safetensors"}},
+		},
+	}
+	proposal := &dto.ComfyGPTProposal{
+		Message: "Change the checkpoint",
+		Operations: []dto.ComfyGraphOperation{
+			{Op: "set_widget", NodeID: "1", WidgetName: "ckpt_name", Value: "model.safetensors"},
+		},
+	}
+	if err := validateProposal(request, proposal); err != nil {
+		t.Fatal(err)
+	}
+	if got := proposal.Operations[0].Value; got != "123-model.safetensors" {
+		t.Fatalf("Edit alias was not applied: %#v", got)
+	}
+}
+
 func TestConnectedInputRequiresDisconnect(t *testing.T) {
 	catalog := map[string]dto.ComfyNodeDefinition{
 		"PrimitiveInt":     {Input: map[string]map[string]json.RawMessage{"required": {"value": json.RawMessage(`["INT"]`)}}, Output: []string{"INT"}},

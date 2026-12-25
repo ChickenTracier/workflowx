@@ -4,6 +4,7 @@ uploads/
 *.exe
 config.yaml
 civitai_cache.db
+civitai_images
 frontend_comfyextremesimpified
 
 node_modules/
@@ -29,3 +30,5 @@ Client_Desktop/public/docs/
 Client_Desktop/public/dev/
 ComfyUI_WorkflowX_Downloader/
 COMFY_PLAYGROUND_PLAN.md
+Examples/脱敏申请书.pdf
+Server/server.pid

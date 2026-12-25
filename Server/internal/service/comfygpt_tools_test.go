@@ -41,6 +41,55 @@ func TestInstalledModelsAndMissingModelValidation(t *testing.T) {
 	}
 }
 
+func TestDeclaredMissingModelsBypassValidation(t *testing.T) {
+	catalog := map[string]dto.ComfyNodeDefinition{
+		"CheckpointLoaderSimple": {
+			Input: map[string]map[string]json.RawMessage{
+				"required": {"ckpt_name": json.RawMessage(`[["installed.safetensors"]]`)},
+			},
+		},
+	}
+	cases := []struct {
+		name    string
+		value   string
+		missing dto.MissingModel
+	}{
+		{
+			name:    "exact filename",
+			value:   "missing.safetensors",
+			missing: dto.MissingModel{FileName: "missing.safetensors", Reason: "not installed"},
+		},
+		{
+			name:    "different directory and case",
+			value:   `Sub\Model.SAFETENSORS`,
+			missing: dto.MissingModel{FileName: "model.safetensors", Reason: "not installed"},
+		},
+		{
+			name:    "declared by model name without extension",
+			value:   "foo.safetensors",
+			missing: dto.MissingModel{Name: "FOO", Reason: "not installed"},
+		},
+	}
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			proposal := &dto.ComfyGPTProposal{
+				Message: "Use a model that is not installed",
+				Workflow: map[string]dto.ComfyPromptNode{
+					"1": {ClassType: "CheckpointLoaderSimple", Inputs: map[string]any{"ckpt_name": test.value}},
+				},
+				MissingModels: []dto.MissingModel{test.missing},
+			}
+			request := dto.ComfyGPTRequest{Action: "generate", Revision: "rev", Catalog: catalog}
+			if err := validateProposal(request, proposal); err != nil {
+				t.Fatalf("declared missing model should bypass validation: %v", err)
+			}
+			if len(proposal.Diagnostics) != 0 {
+				t.Fatalf("declared missing model should not add diagnostics: %#v", proposal.Diagnostics)
+			}
+		})
+	}
+}
+
 func TestSameModelFileMatchesDownloaderInstallName(t *testing.T) {
 	cases := []struct {
 		wanted    string

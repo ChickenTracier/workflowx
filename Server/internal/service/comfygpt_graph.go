@@ -100,6 +100,49 @@ func installedChoice(choices []any, value any) (any, bool) {
 	return best, bestID >= 0
 }
 
+func stripModelExtension(value string) string {
+	lower := strings.ToLower(value)
+	for _, extension := range modelFileExtensions {
+		if strings.HasSuffix(lower, extension) {
+			return value[:len(value)-len(extension)]
+		}
+	}
+	return value
+}
+
+func modelReferenceKeys(value string) []string {
+	normalized := strings.ToLower(strings.ReplaceAll(strings.TrimSpace(value), "\\", "/"))
+	normalized = strings.TrimPrefix(normalized, "./")
+	normalized = strings.TrimPrefix(normalized, "/")
+	if normalized == "" {
+		return nil
+	}
+	keys := []string{normalized}
+	base := normalized
+	if index := strings.LastIndex(base, "/"); index >= 0 {
+		base = base[index+1:]
+		if base != "" && base != normalized {
+			keys = append(keys, base)
+		}
+	}
+	if without := stripModelExtension(base); without != "" && without != base {
+		keys = append(keys, without)
+	}
+	if without := stripModelExtension(normalized); without != "" && without != normalized && without != base {
+		keys = append(keys, without)
+	}
+	return keys
+}
+
+func isAllowedMissingModel(allowed map[string]bool, value any) bool {
+	for _, key := range modelReferenceKeys(fmt.Sprint(value)) {
+		if allowed[key] {
+			return true
+		}
+	}
+	return false
+}
+
 func promptLink(value any) (string, int, bool) {
 	link, ok := value.([]any)
 	if !ok || len(link) != 2 {
@@ -207,13 +250,11 @@ func validatePrompt(prompt map[string]dto.ComfyPromptNode, catalog map[string]dt
 							found = true
 						}
 					}
+					if !found && isAllowedMissingModel(allowedMissing, value) {
+						found = true
+					}
 					if !found {
-						missingKey := strings.ToLower(fmt.Sprint(value))
-						if allowedMissing[missingKey] {
-							add("warning", id, name, "Model is not installed; install it before applying this proposal")
-						} else {
-							add("error", id, name, "Value is not available in the connected ComfyUI")
-						}
+						add("error", id, name, "Value is not available in the connected ComfyUI")
 					}
 				}
 			}
@@ -368,11 +409,10 @@ func validateProposal(request dto.ComfyGPTRequest, proposal *dto.ComfyGPTProposa
 	}
 	allowedMissing := map[string]bool{}
 	for _, missing := range proposal.MissingModels {
-		if missing.FileName != "" {
-			allowedMissing[strings.ToLower(missing.FileName)] = true
-		}
-		if missing.Name != "" {
-			allowedMissing[strings.ToLower(missing.Name)] = true
+		for _, value := range []string{missing.FileName, missing.Name} {
+			for _, key := range modelReferenceKeys(value) {
+				allowedMissing[key] = true
+			}
 		}
 	}
 	proposal.Diagnostics = append(proposal.Diagnostics, validatePrompt(prompt, request.Catalog, allowedMissing)...)

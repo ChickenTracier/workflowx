@@ -101,7 +101,7 @@ func (t *ComfyGPTTools) Definitions() []ToolDefinition {
 	return []ToolDefinition{
 		{Type: "function", Function: ToolFunctionDefinition{
 			Name:        "search_models",
-			Description: "Search Civitai and cached AI summaries for checkpoints, LoRAs, VAEs, and other models. Prefer installed models when building a workflow.",
+			Description: "Search Civitai and cached AI summaries for checkpoints, LoRAs, VAEs, and other models. Installed models are preferred but not required; declare any uninstalled model you use in missing_models.",
 			Parameters: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
@@ -138,7 +138,7 @@ func (t *ComfyGPTTools) Definitions() []ToolDefinition {
 		}},
 		{Type: "function", Function: ToolFunctionDefinition{
 			Name:        "resolve_model_file",
-			Description: "Resolve a Civitai model to an exact installed ComfyUI filename.",
+			Description: "Resolve a Civitai model to an exact installed ComfyUI filename when available.",
 			Parameters: map[string]any{
 				"type": "object",
 				"properties": map[string]any{

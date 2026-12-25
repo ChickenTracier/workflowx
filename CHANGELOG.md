@@ -15,6 +15,7 @@
 - Playground can download missing models into ComfyUI and automatically replace the corresponding graph values once a download completes
 - Missing models installed as `<file_id>-<name>` are now recognized and automatically rewritten in Playground and workflow previews
 - ComfyGPT no longer requires using only locally installed models: models declared in `missing_models` bypass validation, and path/case/extension mismatches are tolerated
+- Conversation titles and history truncation now respects UTF-8 boundaries, fixing MySQL 1366 errors for Chinese and other non-ASCII messages
 - Embedded Playground/Preview no longer opens the first-run template browser or nudge
 
 ### Upgrade Notes
